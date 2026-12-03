@@ -202,7 +202,9 @@ function layout() {
     uBio = bw / 1080;
   } else {
     stage.classList.remove('showing');
-    const s = Math.floor(Math.min(W, H / AR)), sh = Math.round(s * AR), x = (W - s) / 2, y = (H - sh) / 2;
+    let s = Math.floor(Math.min(W, H / AR)), sh = Math.round(s * AR), x = (W - s) / 2, y = (H - sh) / 2;
+    // the host sizes the frame to the artboard ratio on phones: fill it exactly (no 1px seam / letterbox from rounding)
+    if (Math.abs(H - W * AR) <= 6) { s = W; sh = H; x = 0; y = 0; }
     sel.style.setProperty('--cu', (s / 1080) + 'px');
     box(sel, x, y, s, sh); box(bio, x, y, s, sh);
     cards.forEach((c, i) => { c.style.left = POS[i][0] * s / 1080 + 'px'; c.style.top = POS[i][1] * s / 1080 + 'px'; });
