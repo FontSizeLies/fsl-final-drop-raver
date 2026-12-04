@@ -2,27 +2,39 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Films, press and credits</title>
 <!-- Case-study panel for the Font Size Lies CaseStudy embed slot: films (Vimeo), press links and credits.
+     Wide films run full width, one under the other; vertical films share one row that fits the space left
+     (a swipe row on phones). The frame's height is set by the host page (global.css, .fsl-ls-panel).
      Content comes from the URL hash only: #d=<encodeURIComponent(JSON {films:[{id,title,tall}], press:[[label,url]], credits})> -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
 <style>
 html,body{margin:0;height:100%;background:#000;color:#f2f1ee;font-family:Poppins,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{box-sizing:border-box;height:100%;overflow-y:auto;max-width:1600px;margin:0 auto;padding:34px 50px 30px;display:flex;flex-direction:column;gap:26px}
+main{box-sizing:border-box;height:100%;overflow:hidden;max-width:1600px;margin:0 auto;display:flex;flex-direction:column;justify-content:center}
+section{box-sizing:border-box;padding:0 50px 26px;flex:0 0 auto}
+section:first-child{padding-top:34px}
 h2{margin:0 0 12px;font:600 11px/1 Poppins,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#9a9a9a}
-.wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
-.wide.one{display:block}
-.wide.one .f{max-width:min(100%,calc((100vh - 190px) * 16 / 9));margin:0 auto}
-.tall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:14px}
-.f .box{position:relative;background:#111;border-radius:6px;overflow:hidden;aspect-ratio:16/9}
-.tall .f .box{aspect-ratio:9/16}
+.f .box{position:relative;background:#111;overflow:hidden;aspect-ratio:16/9}
 .f iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.f p{margin:8px 0 0;font-size:12px;line-height:1.4;color:#bdbdbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f p{margin:0;font-size:12px;line-height:1.4;color:#bdbdbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* wide films: full width of the frame, 46px caption row under each */
+section.wide,section.wide:first-child{padding:0}
+.wide .f p{height:46px;box-sizing:border-box;padding:14px 50px 0}
+/* vertical films: one row, sized by whichever is tighter, the row's width or its height */
+section.tall{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.tall .row{flex:1 1 0;min-height:0;container-type:size;display:flex;justify-content:center;align-items:center;gap:12px}
+.tall .f{flex:0 0 auto;width:min(calc((100cqw - (var(--n) - 1) * 12px) / var(--n)),calc((100cqh - 25px) * 9 / 16))}
+.tall .f .box{aspect-ratio:9/16;border-radius:6px}
+.tall .f p{margin-top:8px}
 ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px 28px}
 li a{color:#f2f1ee;font-size:14px;line-height:1.5;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.25)}
 li a:hover{border-bottom-color:#CEF564;color:#CEF564}
 .credits{font-size:13px;line-height:1.75;color:#c9c9c9;max-width:1100px}
-.films.many .wide{grid-template-columns:repeat(2,minmax(0,1fr));max-width:860px}
-@media (max-width:1000px){main{padding:26px 32px}.tall{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:750px){main{padding:22px 20px;gap:22px}.tall{grid-template-columns:repeat(2,minmax(0,1fr))}.films.many .wide{grid-template-columns:1fr}}
+@media (max-width:1000px){section{padding:0 32px 24px}section:first-child{padding-top:26px}.wide .f p{padding:14px 32px 0}}
+@media (max-width:750px){
+  section{padding:0 20px 22px}section:first-child{padding-top:22px}.wide .f p{padding:14px 20px 0}
+  .tall .row{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tall .row::-webkit-scrollbar{display:none}
+  .tall .f{width:calc((100cqh - 25px) * 9 / 16);scroll-snap-align:start}
+}
 </style></head>
 <body><main id="m"></main>
 <script>
@@ -32,14 +44,10 @@ li a:hover{border-bottom-color:#CEF564;color:#CEF564}
   try{var h=location.hash.replace(/^#d=/,'');d=JSON.parse(decodeURIComponent(h))||{}}catch(e){d={}}
   var films=(d.films||[]).filter(function(f){return f&&/^\d+$/.test(String(f.id))});
   var wide=films.filter(function(f){return !f.tall}),tall=films.filter(function(f){return f.tall});
-  var film=function(f){return '<div class="f"><div class="box"><iframe src="https://player.vimeo.com/video/'+esc(f.id)+'?title=0&byline=0&portrait=0&dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="'+esc(f.title||'Film')+'"></iframe></div>'+(f.title?'<p>'+esc(f.title)+'</p>':'')+'</div>'};
+  var film=function(f){return '<div class="f"><div class="box"><iframe src="https://player.vimeo.com/video/'+esc(f.id)+'?title=0&byline=0&portrait=0&dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="'+esc(f.title||'Film')+'"></iframe></div><p>'+esc(f.title||'')+'</p></div>'};
   var out='';
-  if(films.length){
-    out+='<section class="films'+(tall.length?' many':'')+'"><h2>'+(films.length>1?'Films':'Film')+'</h2>';
-    if(wide.length) out+='<div class="wide'+(films.length===1?' one':'')+'">'+wide.map(film).join('')+'</div>';
-    if(tall.length) out+='<div class="tall">'+tall.map(film).join('')+'</div>';
-    out+='</section>';
-  }
+  if(wide.length) out+='<section class="wide">'+wide.map(film).join('')+'</section>';
+  if(tall.length) out+='<section class="tall"><h2>'+(tall.length>1?'Films':'Film')+'</h2><div class="row" style="--n:'+tall.length+'">'+tall.map(film).join('')+'</div></section>';
   var press=(d.press||[]).filter(function(p){return p&&/^https:\/\//.test(String(p[1]))});
   if(press.length) out+='<section><h2>Press</h2><ul>'+press.map(function(p){return '<li><a href="'+esc(p[1])+'" target="_blank" rel="noopener noreferrer">'+esc(p[0])+'</a></li>'}).join('')+'</ul></section>';
   if(d.credits) out+='<section><h2>Credits</h2><div class="credits">'+esc(d.credits).replace(/ · /g,' &nbsp;·&nbsp; ')+'</div></section>';
