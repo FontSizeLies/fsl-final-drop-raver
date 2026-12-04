@@ -12,7 +12,7 @@
     if (/^wix:image:\/\/v1\//.test(u)) u = 'https://static.wixstatic.com/media/' + u.split('/')[3];
     if (w && /static\.wixstatic\.com\/media\/[^/]+$/.test(u)) {
       const id = u.split('/media/')[1];
-      return u + '/v1/fill/w_' + w + ',q_85,enc_auto/' + id;
+      return u + '/v1/fit/w_' + w + ',h_' + (w * 3) + ',q_85,enc_auto/' + id;
     }
     return u;
   };
