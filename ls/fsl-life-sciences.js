@@ -109,12 +109,19 @@
       const lb = this.shadowRoot.querySelector('.lb');
       this.shadowRoot.querySelectorAll('.gal button').forEach((b) => b.addEventListener('click', () => { lb.querySelector('img').src = b.dataset.full; lb.classList.add('on'); }));
       lb.addEventListener('click', () => lb.classList.remove('on'));
+      // In-page navigation: render at once, then tell page code so the URL (?s=) follows.
+      this.shadowRoot.querySelectorAll('a[data-slug]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const s = a.getAttribute('data-slug') || '';
+        this.setAttribute('slug', s);
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { slug: s }, bubbles: true, composed: true }));
+      }));
       if (it) { try { window.scrollTo(0, 0); } catch (e) {} }
     }
     grid() {
       if (!this.items.length) return '<div class="wrap gh"><div class="eyebrow">Life Sciences</div></div>';
       const cards = this.items.map((x) => `
-        <a class="card" href="${esc(this.href(x.pharmaSlug))}" target="_top">
+        <a class="card" data-slug="${esc(x.pharmaSlug)}" href="${esc(this.href(x.pharmaSlug))}" target="_top">
           <img src="${esc(img(x.listBackground || x.heroHeaderImage, 1100))}" alt="${esc(x.title)}" loading="lazy">
           <div class="shade"></div>
           <div class="meta"><div class="eyebrow">${esc(x.industries || '')}</div><h2>${esc(x.title)}</h2><p>${esc(x.h1Headline || '')}</p></div>
@@ -149,7 +156,7 @@
       }).join('');
       const press = (x.pharmaPress || []).length ? `<section class="press"><div class="eyebrow">Press</div><ul>${x.pharmaPress.map((p) => `<li><a href="${esc(p[1])}" target="_blank" rel="noopener">${esc(p[0])}</a></li>`).join('')}</ul></section>` : '';
       return `<div class="wrap">
-        <a class="back" href="${esc(this.href(''))}" target="_top">← Life Sciences</a>
+        <a class="back" data-slug="" href="${esc(this.href(''))}" target="_top">← Life Sciences</a>
         <div class="hero"><img src="${esc(img(x.heroHeaderImage || x.listBackground, 2000))}" alt=""><div class="shade"></div><h1>${esc(x.title)}</h1></div>
         <div class="intro">
           <div><div class="eyebrow">${esc(x.clientName || '')} · ${esc(x.industries || '')}</div><h2>${esc(x.h1Headline || '')}</h2>
@@ -162,8 +169,8 @@
         ${feats}
         ${press}
         ${x.pharmaCredits ? `<div class="credits">${esc(x.pharmaCredits)}</div>` : ''}
-        ${n > 1 ? `<nav class="pn"><a href="${esc(this.href(prev.pharmaSlug))}" target="_top"><span class="eyebrow">Previous</span><b>${esc(prev.title)}</b></a>
-          <a class="r" href="${esc(this.href(next.pharmaSlug))}" target="_top"><span class="eyebrow">Next</span><b>${esc(next.title)}</b></a></nav>` : ''}
+        ${n > 1 ? `<nav class="pn"><a data-slug="${esc(prev.pharmaSlug)}" href="${esc(this.href(prev.pharmaSlug))}" target="_top"><span class="eyebrow">Previous</span><b>${esc(prev.title)}</b></a>
+          <a class="r" data-slug="${esc(next.pharmaSlug)}" href="${esc(this.href(next.pharmaSlug))}" target="_top"><span class="eyebrow">Next</span><b>${esc(next.title)}</b></a></nav>` : ''}
       </div>`;
     }
   }
