@@ -4,7 +4,9 @@
 <!-- Case-study panel for the Font Size Lies CaseStudy embed slot: films (Vimeo), press links and credits.
      Wide films run full width, one under the other; vertical films share one row that fits the space left
      (a swipe row on phones). The frame's height is set by the host page (global.css, .fsl-ls-panel).
-     Content comes from the URL hash only: #d=<encodeURIComponent(JSON {films:[{id,title,tall}], press:[[label,url]], credits})> -->
+     Content comes from the URL hash only: #d=<encodeURIComponent(JSON {films:[{id,title,tall}], embed, press:[[label,url]], credits})>
+     embed (optional): an https page shown full width between the films and the press list. It takes the height the
+     host adds for it (global.css .fsl-ls-e, one viewport), so the piece sits centred in the browser window. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
 <style>
 html,body{margin:0;height:100%;background:#000;color:#f2f1ee;font-family:Poppins,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -27,6 +29,10 @@ section.tall{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px 28px}
 li a{color:#f2f1ee;font-size:14px;line-height:1.5;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.25)}
 li a:hover{border-bottom-color:#CEF564;color:#CEF564}
+/* interactive piece: fills the height the host page adds for it (one viewport) */
+section.emb,section.emb:first-child{flex:1 1 0;min-height:0;padding:0}
+.emb iframe{display:block;width:100%;height:100%;border:0}
+.emb + section{padding-top:34px}
 .credits{font-size:13px;line-height:1.75;color:#c9c9c9;max-width:1100px}
 @media (max-width:1000px){section{padding:0 32px 24px}section:first-child{padding-top:26px}.wide .f p{padding:14px 32px 0}}
 @media (max-width:750px){
@@ -48,6 +54,7 @@ li a:hover{border-bottom-color:#CEF564;color:#CEF564}
   var out='';
   if(wide.length) out+='<section class="wide">'+wide.map(film).join('')+'</section>';
   if(tall.length) out+='<section class="tall"><h2>'+(tall.length>1?'Films':'Film')+'</h2><div class="row" style="--n:'+tall.length+'">'+tall.map(film).join('')+'</div></section>';
+  if(/^https:\/\//.test(String(d.embed||''))) out+='<section class="emb"><iframe src="'+esc(d.embed)+'" loading="lazy" allow="fullscreen" title="Interactive piece"></iframe></section>';
   var press=(d.press||[]).filter(function(p){return p&&/^https:\/\//.test(String(p[1]))});
   if(press.length) out+='<section><h2>Press</h2><ul>'+press.map(function(p){return '<li><a href="'+esc(p[1])+'" target="_blank" rel="noopener noreferrer">'+esc(p[0])+'</a></li>'}).join('')+'</ul></section>';
   if(d.credits) out+='<section><h2>Credits</h2><div class="credits">'+esc(d.credits).replace(/ · /g,' &nbsp;·&nbsp; ')+'</div></section>';
