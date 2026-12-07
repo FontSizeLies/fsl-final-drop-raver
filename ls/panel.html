@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Films, press and credits</title>
-<!-- Case-study panel for the Font Size Lies CaseStudy embed slot: films (Vimeo), press links and credits.
+<!-- Case-study panel for the Font Size Lies CaseStudy embed slot: films (Vimeo or site-hosted), press links and credits.
      Wide films run full width, one under the other; vertical films share one row that fits the space left
      (a swipe row on phones). The frame's height is set by the host page (global.css, .fsl-ls-panel).
      Content comes from the URL hash only: #d=<encodeURIComponent(JSON {films:[{id,title,tall}], embed, press:[[label,url]], credits})>
+     A film is either a Vimeo film {id:"<digits>"} or a film from the site's own media {v:"<media video id>", p:"<poster file>"},
+     which plays in a native player (1080p, or 720p on small screens).
      embed (optional): an https page shown full width between the films and the press list. It takes the height the
      host adds for it (global.css .fsl-ls-e, one viewport), so the piece sits centred in the browser window. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
@@ -15,7 +17,8 @@ section{box-sizing:border-box;padding:0 50px 26px;flex:0 0 auto}
 section:first-child{padding-top:34px}
 h2{margin:0 0 12px;font:600 11px/1 Poppins,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#9a9a9a}
 .f .box{position:relative;background:#111;overflow:hidden;aspect-ratio:16/9}
-.f iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.f iframe,.f video{position:absolute;inset:0;width:100%;height:100%;border:0}
+.f video{background:#000;object-fit:contain}
 .f p{margin:0;font-size:12px;line-height:1.4;color:#bdbdbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* wide films: full width of the frame, 46px caption row under each */
 section.wide,section.wide:first-child{padding:0}
@@ -48,9 +51,15 @@ section.emb,section.emb:first-child{flex:1 1 0;min-height:0;padding:0}
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
   var d={};
   try{var h=location.hash.replace(/^#d=/,'');d=JSON.parse(decodeURIComponent(h))||{}}catch(e){d={}}
-  var films=(d.films||[]).filter(function(f){return f&&/^\d+$/.test(String(f.id))});
+  var VID=/^[0-9a-f]{6}_[0-9a-f]{32}$/,PST=/^[0-9a-f]{6}_[0-9a-f]{32}(f\d{3})?\.(jpg|jpeg|png|webp)$/;
+  var films=(d.films||[]).filter(function(f){return f&&(/^\d+$/.test(String(f.id))||VID.test(String(f.v)))});
   var wide=films.filter(function(f){return !f.tall}),tall=films.filter(function(f){return f.tall});
-  var film=function(f){return '<div class="f"><div class="box"><iframe src="https://player.vimeo.com/video/'+esc(f.id)+'?title=0&byline=0&portrait=0&dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="'+esc(f.title||'Film')+'"></iframe></div><p>'+esc(f.title||'')+'</p></div>'};
+  var small=Math.max(screen.width,screen.height)*(window.devicePixelRatio||1)<1400;
+  var own=function(f){
+    var base='https://video.wixstatic.com/video/'+f.v+'/',q=small?['720p','480p','1080p']:['1080p','720p','480p'];
+    var poster=PST.test(String(f.p))?' poster="https://static.wixstatic.com/media/'+f.p+'"':'';
+    return '<div class="f"><div class="box"><video controls playsinline preload="none"'+poster+' aria-label="'+esc(f.title||'Film')+'">'+q.map(function(r){return '<source src="'+base+r+'/mp4/file.mp4" type="video/mp4">'}).join('')+'</video></div><p>'+esc(f.title||'')+'</p></div>'};
+  var film=function(f){if(VID.test(String(f.v)))return own(f);return '<div class="f"><div class="box"><iframe src="https://player.vimeo.com/video/'+esc(f.id)+'?title=0&byline=0&portrait=0&dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="'+esc(f.title||'Film')+'"></iframe></div><p>'+esc(f.title||'')+'</p></div>'};
   var out='';
   if(wide.length) out+='<section class="wide">'+wide.map(film).join('')+'</section>';
   if(tall.length) out+='<section class="tall"><h2>'+(tall.length>1?'Films':'Film')+'</h2><div class="row" style="--n:'+tall.length+'">'+tall.map(film).join('')+'</div></section>';
