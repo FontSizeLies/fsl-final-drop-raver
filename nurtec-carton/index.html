@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nurtec ODT — Carton Fold Mockup</title>
+<style>
+  :root{--ink:#2b2340;--mute:#7a7488;--bg1:#f4f2ee;--bg2:#d9d5ce;--accent:#5b2a86;--teal:#14b3c4}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 35%,var(--bg1) 0%,#e6e3dd 55%,var(--bg2) 100%);font-family:ui-sans-serif,-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink)}
+  canvas{display:block;touch-action:none}
+  .bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(760px,calc(100% - 28px));background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(43,35,64,.08);border-radius:16px;padding:12px 14px 10px;box-shadow:0 10px 40px rgba(43,35,64,.10)}
+  .row{display:flex;align-items:center;gap:12px}
+  button{font:inherit;border:0;background:none;color:var(--ink);cursor:pointer}
+  .btn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ink);color:#fff;flex:none;transition:transform .15s}
+  .btn:active{transform:scale(.94)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid rgba(43,35,64,.15)}
+  .btn svg{width:16px;height:16px}
+  .track{position:relative;flex:1;height:36px;display:flex;align-items:center}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) 0%,var(--teal) var(--p,0%),rgba(43,35,64,.12) var(--p,0%));outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+  .chips{display:flex;gap:4px;margin-top:8px;justify-content:space-between}
+  .chip{flex:1;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mute);padding:6px 4px;border-radius:8px;transition:background .2s,color .2s}
+  .chip:hover{background:rgba(43,35,64,.06)}
+  .chip.on{color:var(--accent);background:rgba(91,42,134,.09)}
+  .time{font-variant-numeric:tabular-nums;font-size:11px;color:var(--mute);width:42px;text-align:right;flex:none}
+  .loop.on{background:rgba(91,42,134,.1);border-color:rgba(91,42,134,.35);color:var(--accent)}
+  @media (max-width:620px){.chip{font-size:9px;letter-spacing:.06em}}
+  body.noui .bar{display:none}
+  body.clear,html.clear{background:transparent}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="bar">
+  <div class="row">
+    <button class="btn" id="play" aria-label="Play / pause"></button>
+    <div class="track"><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Timeline"></div>
+    <div class="time" id="time">0.0s</div>
+    <button class="btn ghost loop on" id="loop" aria-label="Loop" title="Loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const DIELINE = 'dieline.jpg';
+// embed options: ?controls=0 hides the timeline bar, ?bg=clear makes the page transparent, ?loop=0 plays once
+const Q = new URLSearchParams(location.search);
+if (Q.get('controls') === '0') document.body.classList.add('noui');
+if (Q.get('bg') === 'clear') { document.body.classList.add('clear'); document.documentElement.classList.add('clear'); }
+
+/* ---------- dieline geometry (source art pixels, 2576×1488) ---------- */
+const IW = 2576, IH = 1488, S = 0.01;
+const X0 = 998, X1 = 1380, X2 = 2138, X3 = 2520, XB = 240;   // vertical folds
+const Y0 = 572, Y1 = 1143, YT = 190, YP = 793;            // YP = tear perforation                         // horizontal folds
+const CX = (X1 + X2) / 2, CY = (Y0 + Y1) / 2;                // front panel centre
+const W = (X2 - X1) * S, H = (Y1 - Y0) * S, D = (X1 - X0) * S;
+const EPS = 0.0045;
+
+/* ---------- renderer / scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
+const baseDist = () => 24 * Math.max(1, 1.45 / (innerWidth / innerHeight));
+camera.position.set(0, 0.4, baseDist());
+
+const LOOK = new THREE.Vector3(0, -0.6, 0);
+camera.lookAt(LOOK);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc9c0, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 2.1);
+key.position.set(-6, 12, 9);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xe8f6ff, 0.9); rim.position.set(8, 4, -6); scene.add(rim);
+
+/* ---------- materials ---------- */
+const tex = new THREE.TextureLoader().load(DIELINE);
+tex.colorSpace = THREE.SRGBColorSpace;
+tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const printMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0, side: THREE.FrontSide, envMapIntensity: 0.7 });
+const boardMat = new THREE.MeshStandardMaterial({ color: 0xe3ded4, roughness: 0.92, side: THREE.BackSide });
+const printFade = printMat.clone(); printFade.transparent = true;
+const boardFade = boardMat.clone(); boardFade.transparent = true;
+const FADE = [printFade, boardFade];
+
+/* ---------- panel builder ---------- */
+function panelGeo(pts, holes, hx, hy) {
+  const v = ([x, y]) => new THREE.Vector2((x - hx) * S, -(y - hy) * S);
+  const shape = new THREE.Shape(pts.map(v));
+  (holes || []).forEach(h => shape.holes.push(new THREE.Path(h.map(v))));
+  const g = new THREE.ShapeGeometry(shape);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const px = p.getX(i) / S + hx, py = -p.getY(i) / S + hy;
+    uv.setXY(i, px / IW, 1 - py / IH);
+  }
+  return g;
+}
+function panel(parent, [hx, hy], [phx, phy], pts, holes, depth = 0, mats = [printMat, boardMat]) {
+  const g = new THREE.Group();
+  g.position.set((hx - phx) * S, -(hy - phy) * S, 0);
+  parent.add(g);
+  const geo = panelGeo(pts, holes, hx, hy);
+  for (const m of mats) {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.z = -depth * EPS;
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+  return g;
+}
+
+/* ---------- carton hierarchy ---------- */
+const stage = new THREE.Group(); scene.add(stage);
+const box = new THREE.Group(); stage.add(box);
+const ROOT = [CX, CY];
+
+const front  = panel(box, ROOT, ROOT, [[X1,YP],[X2,YP],[X2,Y1],[X1,Y1]]);
+// tear-away strip: front panel above the perforation, pivoting at its top edge for the peel; the lid rides on it
+const strip  = panel(front, [X1,Y0], ROOT, [[X1,Y0],[X2,Y0],[X2,YP],[X1,YP]], null, 0, FADE);
+const STRIP0 = strip.position.clone();
+// pulse ring on the "tear here" tab (tab centre ≈ px 1759, 793; radius ≈ 72px)
+const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+const pulse = new THREE.Mesh(new THREE.RingGeometry(0.74, 0.86, 64, 1, 0, Math.PI), pulseMat);
+pulse.position.set((CX - X1) * S, -(YP - Y0) * S, 0.01); strip.add(pulse);
+const sideL  = panel(front, [X1,Y0], ROOT, [[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]]);
+const sideR  = panel(front, [X2,Y0], ROOT, [[X2,Y0],[X3,Y0],[X3,Y1],[X2,Y1]]);
+const back   = panel(sideL, [X0,Y0], [X1,Y0], [[XB,Y0],[X0,Y0],[X0,Y1],[XB,Y1]]);
+const glue   = panel(back, [XB,Y0], [X0,Y0], [[XB,575],[XB,1140],[145,1090],[145,628]], null, 1.2);
+
+const dustL  = panel(sideL, [X0,Y0], [X1,Y0], [[X0,Y0],[1000,520],[1048,300],[1362,300],[X1,395],[X1,Y0]], null, 2);
+const dustR  = panel(sideR, [X2,Y0], [X2,Y0], [[X2,Y0],[X2,395],[2152,300],[2470,300],[2515,510],[X3,Y0]], null, 2);
+const lid    = panel(strip, [X1,Y0], [X1,Y0], [[X1,Y0],[X1,YT],[X2,YT],[X2,Y0]], null, 0, FADE);
+const tuck   = panel(lid, [X1,YT], [X1,Y0], [[X1,YT],[1382,140],[1398,98],[1424,66],[1446,50],[2072,50],[2094,66],[2120,98],[2136,140],[X2,YT]], null, 1, FADE);
+
+const botF   = panel(front, [X1,Y1], ROOT, [[X1,Y1],[X2,Y1],[X2,1430],[2010,1430],[1935,1355],[1775,1358],[1705,1430],[1385,1430]], null, 1);
+const botB   = panel(back, [X0,Y1], [X0,Y0], [[XB,Y1],[X0,Y1],[X0,1430],[865,1430],[790,1355],[630,1358],[565,1430],[242,1430]], null, 2);
+const botL   = panel(sideL, [X0,Y1], [X1,Y0], [[X0,Y1],[X1,Y1],[X1,1180],[1365,1185],[1195,1355],[X0,1355]],
+                [[[1075,1170],[1242,1170],[1242,1260],[1190,1310],[1075,1200]]], 3);
+const botR   = panel(sideR, [X2,Y1], [X2,Y0], [[X2,Y1],[X3,Y1],[2540,1150],[2335,1355],[X2,1355]],
+                [[[2215,1172],[2387,1172],[2387,1260],[2335,1310],[2215,1200]]], 3);
+
+/* ---------- blister sheet ---------- */
+const BW = 6.9, BH = 5.0, BT = 0.03;
+function foilCanvas(bump) {
+  const c = document.createElement('canvas'); c.width = 1380; c.height = 1000;
+  const x = c.getContext('2d');
+  if (bump) { x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); }
+  else {
+    const g = x.createLinearGradient(0, 0, c.width, c.height);
+    g.addColorStop(0, '#d7d9dc'); g.addColorStop(.5, '#c4c7cb'); g.addColorStop(1, '#d2d4d7');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  }
+  // embossed cross-hatch
+  x.lineWidth = 1.4;
+  for (let i = -c.height; i < c.width; i += 9) {
+    x.strokeStyle = bump ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
+    x.beginPath(); x.moveTo(i, 0); x.lineTo(i + c.height, c.height); x.stroke();
+    x.strokeStyle = bump ? 'rgba(0,0,0,.45)' : 'rgba(60,64,70,.16)';
+    x.beginPath(); x.moveTo(i + c.height, 0); x.lineTo(i, c.height); x.stroke();
+  }
+  // seal rings + perforation between cells
+  const cols = 4, rows = 2;
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const cx = (k + .5) / cols * c.width, cy = (r + .5) / rows * c.height;
+    x.fillStyle = bump ? '#9a9a9a' : 'rgba(225,227,230,.95)';
+    x.beginPath(); x.arc(cx, cy, 150, 0, Math.PI * 2); x.fill();
+  }
+  x.setLineDash([10, 8]); x.lineWidth = 3;
+  x.strokeStyle = bump ? '#3a3a3a' : 'rgba(90,94,100,.45)';
+  for (let k = 1; k < cols; k++) { const px = k / cols * c.width; x.beginPath(); x.moveTo(px, 30); x.lineTo(px, c.height - 30); x.stroke(); }
+  x.beginPath(); x.moveTo(30, c.height / 2); x.lineTo(c.width - 30, c.height / 2); x.stroke();
+  x.setLineDash([]);
+  // raised border
+  x.lineWidth = 16; x.strokeStyle = bump ? '#b5b5b5' : 'rgba(235,237,240,.9)';
+  x.strokeRect(14, 14, c.width - 28, c.height - 28);
+  const t = new THREE.CanvasTexture(c);
+  if (!bump) t.colorSpace = THREE.SRGBColorSpace;
+  t.repeat.set(1 / BW, 1 / BH); t.offset.set(.5, .5);
+  t.anisotropy = 8;
+  return t;
+}
+const sheetShape = new THREE.Shape();
+{ const w = BW / 2, h = BH / 2, r = 0.22;
+  sheetShape.moveTo(-w + r, -h); sheetShape.lineTo(w - r, -h); sheetShape.quadraticCurveTo(w, -h, w, -h + r);
+  sheetShape.lineTo(w, h - r); sheetShape.quadraticCurveTo(w, h, w - r, h); sheetShape.lineTo(-w + r, h);
+  sheetShape.quadraticCurveTo(-w, h, -w, h - r); sheetShape.lineTo(-w, -h + r); sheetShape.quadraticCurveTo(-w, -h, -w + r, -h); }
+const sheetGeo = new THREE.ExtrudeGeometry(sheetShape, { depth: BT, bevelEnabled: false });
+sheetGeo.translate(0, 0, -BT);
+const foilMat = new THREE.MeshStandardMaterial({ map: foilCanvas(false), bumpMap: foilCanvas(true), bumpScale: 1.4, metalness: 0.92, roughness: 0.34, envMapIntensity: 1.25 });
+const domeMat = new THREE.MeshStandardMaterial({ color: 0xdfe1e4, metalness: 0.95, roughness: 0.22, envMapIntensity: 1.4 });
+
+const blister = new THREE.Group();
+const sheet = new THREE.Mesh(sheetGeo, foilMat); sheet.castShadow = true; blister.add(sheet);
+const R = 0.6, DH = 0.24;
+const prof = [];
+for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI / 2; prof.push(new THREE.Vector2(R * 0.78 + Math.sin(a) * R * 0.22, DH * Math.cos(a))); }
+prof.unshift(new THREE.Vector2(0, DH));
+prof.push(new THREE.Vector2(R + 0.02, 0));
+const domeGeo = new THREE.LatheGeometry(prof, 64); domeGeo.rotateX(Math.PI / 2);
+const plusMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc1, metalness: 0.9, roughness: 0.45 });
+for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) {
+  const d = new THREE.Mesh(domeGeo, domeMat);
+  d.position.set((k + .5) / 4 * BW - BW / 2, BH / 2 - (r + .5) / 2 * BH, 0);
+  d.castShadow = true; blister.add(d);
+  // debossed "+" mark on the dome top
+  for (const [w, h] of [[0.34, 0.035], [0.035, 0.34]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), plusMat);
+    m.position.set(d.position.x, d.position.y, DH + 0.002); blister.add(m);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.012, 8, 48), plusMat);
+  ring.position.set(d.position.x, d.position.y, DH + 0.004); blister.add(ring);
+}
+box.add(blister);
+blister.position.z = -D / 2 + 0.05;
+const B_IN = -H / 2 + BH / 2 + 0.04, B_OUT = B_IN + BH * 0.8;
+
+/* ---------- floor (shadow catcher) ---------- */
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -H / 2 - 0.002; floor.receiveShadow = true;
+stage.add(floor);
+
+/* ---------- timeline ---------- */
+const HALF = Math.PI / 2;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const seg = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+const lerp = (a, b, k) => a + (b - a) * k;
+const SRC = 10.6, END = 5, K = SRC / END;   // authored on a 10.6s grid, played back in 5s
+const CHAPTERS = [['Dieline', 0], ['Fold', 0.9], ['Close', 4.3], ['Tear open', 6.6], ['Slide out', 7.9]].map(([n, a]) => [n, a / K]);
+const flatCentre = [(1340 - CX) * S, -(740 - CY) * S];
+
+function pose(tt) {
+  const t = tt * K;
+  const wrap = seg(t, 0.9, 2.5);
+  sideL.rotation.y = -HALF * wrap;
+  sideR.rotation.y =  HALF * wrap;
+  glue.rotation.y  = -HALF * seg(t, 1.2, 2.5);
+  back.rotation.y  = -HALF * seg(t, 1.7, 3.1);
+
+  botL.rotation.x = HALF * seg(t, 3.0, 3.6);
+  botR.rotation.x = HALF * seg(t, 3.1, 3.7);
+  botB.rotation.x = HALF * seg(t, 3.4, 4.0);
+  botF.rotation.x = HALF * seg(t, 3.7, 4.3);
+
+  const dustOpen = seg(t, 7.5, 8.1);
+  const dust = -HALF * seg(t, 4.3, 4.9);
+  dustL.rotation.x = dust + (HALF + 0.32) * dustOpen;
+  dustR.rotation.x = dust + (HALF + 0.32) * dustOpen;
+  lid.rotation.x   = -HALF * seg(t, 4.8, 5.8);
+  tuck.rotation.x  = -HALF * seg(t, 5.0, 5.7);
+
+  // tear: the tab pulls the strip's lower edge out, then strip + lid lift away and fade
+  const peel = seg(t, 6.6, 7.2), away = seg(t, 7.1, 8.0);
+  strip.rotation.x = -0.42 * peel - 0.5 * away;
+  strip.position.set(STRIP0.x, STRIP0.y + 3.2 * away, STRIP0.z + 2.4 * away);
+  strip.visible = away < 0.999;
+  const cue = seg(t, 5.8, 6.1) * (1 - seg(t, 6.6, 6.8));
+  const beat = (Math.sin((t - 5.8) * 9) + 1) / 2;
+  pulseMat.opacity = cue * (0.35 + 0.55 * beat);
+  pulse.scale.setScalar(1 + 0.18 * beat * cue);
+  FADE.forEach(m => { m.opacity = 1 - seg(t, 7.35, 8.0); m.depthWrite = m.opacity > 0.98; });
+
+  // recentre: flat dieline → box centred at origin
+  const fold = seg(t, 0.9, 3.4);
+  box.position.set(lerp(-flatCentre[0], 0, fold), lerp(-flatCentre[1], 0, fold), (D / 2) * fold);
+  // camera is locked: framing settles during the fold, then holds still
+  const slide = seg(t, 7.9, 9.5), settle = seg(t, 0.9, 4.6);
+  stage.rotation.y = lerp(0, 0.5, settle);
+  stage.rotation.x = lerp(0, 0.4, settle);
+  stage.position.y = lerp(1.05, -0.95, settle);
+  stage.scale.setScalar(lerp(0.62, 0.93, settle));
+  floor.material.opacity = 0.16 * seg(t, 2.6, 4.0);
+
+  blister.visible = t > 6.0;
+  blister.position.y = lerp(B_IN, B_OUT, slide);
+}
+
+/* ---------- UI ---------- */
+let t = 0, playing = true, loop = Q.get('loop') !== '0', holdUntil = 0, last = performance.now();
+const $play = document.getElementById('play'), $scrub = document.getElementById('scrub'),
+      $time = document.getElementById('time'), $loop = document.getElementById('loop'), $chips = document.getElementById('chips');
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+const ICON_REPLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+const chipEls = CHAPTERS.map(([name, at]) => {
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = name;
+  b.onclick = () => { t = at; playing = true; holdUntil = 0; }; $chips.appendChild(b); return b;
+});
+function syncUI() {
+  const p = t / END * 100;
+  $scrub.value = Math.round(t / END * 1000); $scrub.style.setProperty('--p', p + '%');
+  $time.textContent = t.toFixed(1) + 's';
+  $play.innerHTML = playing ? ICON_PAUSE : (t >= END ? ICON_REPLAY : ICON_PLAY);
+  let idx = 0; CHAPTERS.forEach(([, at], i) => { if (t >= at - 1e-3) idx = i; });
+  chipEls.forEach((c, i) => c.classList.toggle('on', i === idx));
+}
+function toggle() { if (!playing && t >= END) t = 0; playing = !playing; holdUntil = 0; }
+$play.onclick = toggle;
+$loop.classList.toggle('on', loop);
+$loop.onclick = () => { loop = !loop; $loop.classList.toggle('on', loop); };
+$scrub.oninput = () => { t = $scrub.value / 1000 * END; playing = false; };
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); toggle(); } });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.position.set(0, 0.4, baseDist()); camera.lookAt(LOOK); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let visible = true;
+if ('IntersectionObserver' in window) new IntersectionObserver(e => { visible = e[0].isIntersecting; }).observe(document.body);
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+function frame(now) {
+  if (!visible || document.hidden) { last = now; requestAnimationFrame(frame); return; }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing) {
+    t += dt;
+    if (t >= END) {
+      t = END;
+      if (loop) { t = 0; }
+      else playing = false;
+    }
+  }
+  pose(t); syncUI();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+pose(0); requestAnimationFrame(frame);
+window.__setT = v => { t = v; playing = false; pose(t); renderer.render(scene, camera); };
+</script>
+</body>
+</html>
