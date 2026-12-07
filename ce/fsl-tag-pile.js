@@ -148,8 +148,8 @@
       }
       return 0;
     }
-    // Results columns: start from `columns` (3 on tablets, 2 on phones) and add up to two more while the first
-    // row of cards would not fit on screen under the pile.
+    // Results columns: start from `columns` (3 on tablets, 2 on phones). While the first row of cards would not fit
+    // on screen under the pile, add a column: up to two more on desktop, one on tablets, none on phones.
     _fit() {
       const res = this.shadowRoot.querySelector(".res"), pile = this._pile; if (!res || !pile) return;
       const W = this.clientWidth; if (W < 50) return;
@@ -157,8 +157,9 @@
       const gap = Math.min(22, Math.max(12, innerWidth * 0.016));
       const bar = this.shadowRoot.querySelector(".bar"), rh = res.querySelector(".rh");
       const room = innerHeight - this._top() - 12 - (bar ? bar.offsetHeight : 0) - pile.offsetHeight - (rh ? rh.offsetHeight + 4 : 0) - 10;
+      const extra = W < 600 ? 0 : W < 1000 ? 1 : 2;
       let cols = base;
-      while (cols < base + 2 && ((W - gap * (cols - 1)) / cols) * 15.5 / 9 > room) cols++;
+      while (cols < base + extra && ((W - gap * (cols - 1)) / cols) * 15.5 / 9 > room) cols++;
       res.style.setProperty("--cols", cols);
     }
     // After a tap: bring the pile and the first row of cards onto one screen
@@ -240,11 +241,18 @@
       });
       const fallback = () => { if (pile.classList.contains("static")) return; pile.classList.add("static"); els.forEach((el) => { el.style.transform = ""; el.addEventListener("click", () => this._toggle(el.dataset.tag)); }); };
       if (!tags.length) return;
-      // no pile-height given: make the pile as tall as its tags need (capped), so the dealt cards start on the same screen
+      // no pile-height given: make the pile as tall as its tags need, so the dealt cards start on the same screen.
+      // A crowded pile on a short window gets slightly smaller pills first (never under 11px).
       if (full && !this.getAttribute("pile-height") && pile.clientWidth >= 50) {
-        let area = 0, tallest = 0;
-        els.forEach((el) => { const w = el.offsetWidth, h = el.offsetHeight; area += (w + 6) * (h + 6); tallest = Math.max(tallest, h); });
-        const need = area / pile.clientWidth / 0.66 + tallest * 1.4;
+        const Wp = pile.clientWidth;
+        const measure = () => { let a = 0; els.forEach((el) => { a += el.offsetWidth * el.offsetHeight; }); return a / Wp / 0.6 + 24; };
+        let need = measure();
+        const target = Math.max(220, innerHeight * 0.42);
+        if (need > target) {
+          const k = Math.max(0.74, Math.sqrt(target / need));
+          els.forEach((el) => { el.style.fontSize = Math.max(11, Math.round(parseFloat(el.style.fontSize) * k)) + "px"; });
+          need = measure();
+        }
         pile.style.height = Math.round(Math.min(innerHeight * 0.62, Math.max(170, need))) + "px";
       }
       if (full) this._fit();
