@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Converge Cymatics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Converge festival brand — loud, condensed, hard-edged, a little alien
+   IDEA: the festival mark poured as sand onto a vibrating plate; sound reshapes it
+   PICTURE: the live plate, full width, glowing chartreuse grain on ink violet
+   COLOUR/TYPE: ink #0a001d, acid #d2ff02, chrome-white accents; Anton display + Share Tech Mono labels, as on the posters
+   LAYOUT: plate on top and dominant, one transport bar, controls folded away beneath */
+:root{--bg:#111112;--plate:#171719;--sand:#d2ff02;--ink:#ececee;--dim:#8f8f96;--line:#d2ff022e;--card:#1a1a1d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#232326 0%,var(--bg) 60%);background-color:var(--bg);color:var(--ink);font:15px/1.5 "Share Tech Mono",ui-monospace,monospace;overflow-x:clip;min-height:100vh}
+.wrap{width:min(100%,calc(80vh * 1.5 + 32px));margin:0 auto;padding:16px max(2vw,12px) 28px}
+.stage{position:relative;aspect-ratio:3/2;width:100%;background:var(--plate);overflow:hidden;box-shadow:0 0 0 1px #d2ff0222,0 30px 80px -30px #d2ff0230}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 0 6px #d2ff0255)}
+.hud{position:absolute;left:16px;bottom:12px;display:flex;gap:14px;align-items:flex-end;pointer-events:none;text-shadow:0 0 8px #000}
+.hud b{display:block;font:400 clamp(22px,3.2vw,40px)/1 Anton,Impact,sans-serif;color:var(--ink);letter-spacing:.01em}
+.hud span{font-size:13px;color:var(--sand);text-transform:uppercase;letter-spacing:.08em}
+.meter{width:5px;height:52px;background:#ffffff14;position:relative}
+.meter i{position:absolute;left:0;right:0;bottom:0;background:var(--sand);height:0;box-shadow:0 0 8px var(--sand)}
+.tag{position:absolute;right:16px;top:12px;font-size:12px;letter-spacing:.2em;color:var(--sand);opacity:.8;text-transform:uppercase;pointer-events:none}
+.drop{outline:2px dashed var(--sand);outline-offset:-10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.bar .sp{flex:1}
+.star{color:var(--ink);opacity:.7;font-size:14px}
+button,select,.file{font:inherit;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--sand);background:transparent;border:1px solid var(--line);min-height:42px;padding:6px 14px;cursor:pointer;border-radius:0}
+select{background:var(--card)}
+button:hover,.file:hover{border-color:var(--sand);background:#d2ff0210}
+button[aria-pressed=true],button.on,.seg button.on{background:var(--sand);color:var(--bg);border-color:var(--sand)}
+.go{font:400 20px/1 Anton,Impact,sans-serif;letter-spacing:.04em;padding:10px 18px;background:var(--sand);color:var(--bg);border-color:var(--sand)}
+.go:hover{background:#e4ff5c}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.file{display:inline-flex;align-items:center;justify-content:center;position:relative}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+details{margin-top:10px;border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0;font:400 22px/1 Anton,Impact,sans-serif;color:var(--sand);letter-spacing:.05em;text-transform:uppercase}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:26px}
+details[open] summary::after{content:"–"}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column}
+.card h2{margin:0 0 10px;font:400 18px/1 Anton,Impact,sans-serif;color:var(--sand);letter-spacing:.06em;text-transform:uppercase}
+.card h2::before{content:"✦ ";color:var(--ink);font-size:13px;vertical-align:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.seg button+button{border-left:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.row>*{flex:1 1 auto}
+label.sl{display:grid;grid-template-columns:92px minmax(0,1fr) 50px;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin:4px 0;text-transform:uppercase;letter-spacing:.06em}
+label.sl output{text-align:right;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--sand);height:28px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);min-height:34px;text-transform:uppercase;letter-spacing:.06em}
+.chk input{accent-color:var(--sand);width:18px;height:18px}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets button{font-size:12px;min-height:40px;padding:4px 6px;letter-spacing:.03em}
+.info{font-size:12px;color:var(--ink);margin:6px 0 2px;letter-spacing:.04em}
+.card .push{margin-top:auto}
+.note{font-size:12px;color:var(--dim);margin:10px 0 0;letter-spacing:.04em}
+.hide{display:none!important}
+kbd{font:inherit;border:1px solid var(--line);padding:0 5px;color:var(--ink)}
+@media(max-width:620px){.wrap{padding:10px 10px 24px}
+ .bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ .bar .go{grid-column:span 3;font-size:17px;padding:8px}
+ .bar .star,.bar .sp{display:none}
+ .bar #chordBtn{grid-column:span 3;font-size:12px;letter-spacing:.02em}
+ .bar button,.bar .file{padding:6px 4px;min-height:44px}
+ .hud{left:10px;bottom:8px;gap:8px}.meter{height:36px}.hud span{font-size:11px}
+ .tag{display:none}summary{font-size:20px}
+ label.sl{grid-template-columns:84px minmax(0,1fr) 46px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="tag" id="tag">✦ Cymatics</div>
+    <div class="hud"><div class="meter"><i id="lvl"></i></div><div><b id="hz">CONVERGE</b><span id="md">sound shapes sand</span></div></div>
+  </div>
+  <div class="bar">
+    <button class="go" data-src="tone" id="toneBtn">Play tone</button>
+    <label class="file go">Load audio<input type="file" accept="audio/*" class="fileIn"></label>
+    <button data-src="mic">Mic</button>
+    <span class="star">✦</span>
+    <button id="prev" aria-label="Previous shape">◀</button><button id="next" aria-label="Next shape">▶</button>
+    <span class="sp"></span>
+    <button id="chordBtn" aria-pressed="false">Converge chord</button>
+  </div>
+  <details id="ctl">
+    <summary>Controls</summary>
+    <div class="grid">
+      <div class="card">
+        <h2>Sound</h2>
+        <div id="toneBox">
+          <label class="sl">Frequency<input type="range" id="freq" min="0" max="1000" value="520"><output id="freqO"></output></label>
+          <div class="row">
+            <select id="wave" aria-label="Waveform"><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="sawtooth">Saw</option></select>
+            <button id="sweep" aria-pressed="false">Sweep</button>
+            <button id="mute" aria-pressed="false">Mute</button>
+          </div>
+        </div>
+        <div id="fileBox" class="hide row"><button id="playFile">Pause</button></div>
+        <label class="sl">Sensitivity<input type="range" id="sens" min="1" max="30" value="8"><output id="sensO"></output></label>
+        <label class="chk"><input type="checkbox" id="lock">Lock shape</label>
+      </div>
+      <div class="card">
+        <h2>Plate</h2>
+        <div class="seg" id="plateSeg"><button data-p="sq">Square</button><button data-p="ci">Circle</button><button data-p="sym">Symmetry</button></div>
+        <label class="sl" id="foldRow">Folds<input type="range" id="fold" min="2" max="8" value="3"><output id="foldO"></output></label>
+        <label class="sl">Plate size<input type="range" id="size" min="40" max="100" value="66"><output id="sizeO"></output></label>
+        <label class="sl">Swirl<input type="range" id="swirl" min="-100" max="100" value="0"><output id="swirlO"></output></label>
+        <label class="sl">Ripple<input type="range" id="ripple" min="0" max="100" value="0"><output id="rippleO"></output></label>
+      </div>
+      <div class="card">
+        <h2>Sand</h2>
+        <label class="sl">Particles<input type="range" id="count" min="40" max="400" value="220" step="10"><output id="countO"></output></label>
+        <label class="sl">Settle<input type="range" id="settle" min="1" max="30" value="7"><output id="settleO"></output></label>
+        <label class="sl">Bounce<input type="range" id="bounce" min="0" max="60" value="18"><output id="bounceO"></output></label>
+        <label class="sl">Line weight<input type="range" id="weight" min="0" max="40" value="10"><output id="weightO"></output></label>
+        <button id="scatter" style="width:100%;margin-top:6px">Scatter sand</button>
+      </div>
+      <div class="card">
+        <h2>Look</h2>
+        <label class="sl">Threshold<input type="range" id="thr" min="2" max="60" value="12"><output id="thrO"></output></label>
+        <label class="sl">Softness<input type="range" id="soft" min="1" max="60" value="16"><output id="softO"></output></label>
+        <label class="sl">Specks<input type="range" id="speck" min="0" max="60" value="12"><output id="speckO"></output></label>
+        <div class="row">
+          <select id="inv" aria-label="Invert"><option value="0">Sand on ink</option><option value="1">Inverted plate</option><option value="2">Inverted halo</option><option value="3">Inverted all</option></select>
+        </div>
+        <div class="row"><label class="chk"><input type="checkbox" id="frame">Frame</label><label class="chk"><input type="checkbox" id="live" checked>Live grain</label></div>
+        <div class="row push"><button id="png">Save PNG</button><button id="rec" aria-pressed="false">Record</button></div>
+      </div>
+      <div class="card">
+        <h2>Converge chord</h2>
+        <p class="info" id="chordInfo">Decomposing the mark…</p>
+        <label class="sl">Tones<input type="range" id="chordK" min="16" max="96" step="8" value="80"><output id="chordKO">80</output></label>
+        <label class="sl">Entry gap<input type="range" id="chordGap" min="30" max="400" step="10" value="100"><output id="chordGapO">100 ms</output></label>
+        <p class="note" style="margin-top:4px">The mark broken into plate vibration modes. Each mode is one sine tone; they enter strongest first and overlap until the sand settles into the mark.</p>
+        <div class="row push"><button id="chordPlay">Play chord</button><button id="chordShow">Silent build</button></div>
+      </div>
+      <div class="card">
+        <h2>Presets</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+    </div>
+    <p class="note"><kbd>Space</kbd> tone · <kbd>←</kbd><kbd>→</kbd> shapes · <kbd>S</kbd> scatter · <kbd>I</kbd> invert · <kbd>F</kbd> frame · <kbd>C</kbd> Converge chord · drop audio on the plate. The mic needs the page open in its own tab.</p>
+  </details>
+</div>
+<script>/* host bridge: on a plain web host there is no platform download API, so saves fall back to a normal browser download */window.fslHost=null;</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),stage=$('stage');
+const GW=480,GH=320,F=256,MAXP=400000;
+const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,alpha:false});
+
+/* ---------- Bessel table ---------- */
+const BN=16,BX=48,BS=0.02,BL=Math.ceil(BX/BS)+2;
+const J=new Float32Array(BN*BL);
+for(let n=0;n<BN;n++)for(let k=0;k<BL;k++){const x=k*BS;let s=0;const M=96;
+  for(let t=0;t<M;t++){const tau=(t+.5)*Math.PI/M;s+=Math.cos(n*tau-x*Math.sin(tau));}J[n*BL+k]=s/M;}
+const bessel=(n,x)=>{const f=x/BS,k=f|0;if(k>=BL-1)return 0;const t=f-k,o=n*BL+k;return J[o]+(J[o+1]-J[o])*t;};
+const zeros=[];for(let n=0;n<BN;n++){const z=[];for(let k=1;k<BL-1&&z.length<7;k++){const a=J[n*BL+k],b=J[n*BL+k+1];if(k*BS>.5&&a*b<0)z.push((k+a/(a-b))*BS);}zeros.push(z);}
+
+/* ---------- mode lists ---------- */
+const S={plate:'sq',fold:3,size:.66,swirl:0,ripple:0,count:220000,settle:.007,bounce:.018,weight:.010,thr:.12,soft:.16,speck:.012,inv:0,frame:false,live:true,sens:8,lock:false};
+function modeList(){
+  const L=[];
+  if(S.plate==='sq'){for(let n=1;n<=12;n++)for(let m=0;m<n;m++)for(const s of [-1,1])L.push({t:'sq',n,m,s,l:n*n+m*m+(s>0?.3:0)});}
+  else if(S.plate==='ci'){for(let n=0;n<=11;n++)zeros[n].slice(0,6).forEach((k,i)=>{if(k<46)L.push({t:'ci',n,r:i+1,k,l:k*k});});}
+  else for(let i=0;i<56;i++)L.push({t:'sym',N:S.fold,K:4+i*1.2,l:i});
+  return L.sort((a,b)=>a.l-b.l);
+}
+let modes=modeList(),modeIdx=Math.floor(modes.length*.3),logoOn=false;
+const label=m=>logoOn?'Converge chord':m.t==='sq'?`n ${m.n} · m ${m.m} ${m.s<0?'−':'+'}`:m.t==='ci'?`n ${m.n} · ring ${m.r}`:`${m.N*2}-fold · k ${m.K.toFixed(1)}`;
+
+/* ---------- field ---------- */
+function genField(md){
+  const out=new Float32Array(F*F);let mx=1e-6;const sw=S.swirl*3,rp=S.ripple*.18,lob=md.t==='sym'?md.N*2:md.t==='ci'?Math.max(md.n,3):6;
+  for(let j=0;j<F;j++)for(let i=0;i<F;i++){
+    let x=i/(F-1)*2-1,y=j/(F-1)*2-1;
+    if(sw||rp){let r=Math.hypot(x,y),th=Math.atan2(y,x);th+=sw*r*r;r*=1+rp*Math.sin(lob*th+r*6);x=r*Math.cos(th);y=r*Math.sin(th);}
+    let u;
+    if(md.t==='sq'){const X=(x+1)*.5*Math.PI,Y=(y+1)*.5*Math.PI;u=Math.cos(md.n*X)*Math.cos(md.m*Y)+md.s*Math.cos(md.m*X)*Math.cos(md.n*Y);}
+    else if(md.t==='ci'){const r=Math.min(1,Math.hypot(x,y));u=bessel(md.n,md.k*r)*Math.cos(md.n*Math.atan2(y,x));}
+    else{u=0;for(let k=0;k<md.N;k++){const a=Math.PI*k/md.N;u+=Math.cos(md.K*(x*Math.cos(a)+y*Math.sin(a)));}}
+    out[j*F+i]=u;const a=Math.abs(u);if(a>mx)mx=a;}
+  for(let i=0;i<out.length;i++)out[i]/=mx;return out;
+}
+let fA=genField(modes[modeIdx]),fB=fA,fC=new Float32Array(fA),blend=1;
+const GX=new Float32Array(F*F),GY=new Float32Array(F*F);
+function grads(){const k=(F-1)/4;for(let j=1;j<F-1;j++)for(let i=1;i<F-1;i++){const o=j*F+i;GX[o]=(fC[o+1]-fC[o-1])*k;GY[o]=(fC[o+F]-fC[o-F])*k;}}
+grads();
+function setMode(i,impulse){
+  logoOn=false;chordOn=false;if(chordAudio){stopChordAudio();src=null;}modeIdx=(i+modes.length)%modes.length;fA=new Float32Array(fC);fB=genField(modes[modeIdx]);blend=0;
+  if(impulse)kick=Math.max(kick,1);lastSwitch=performance.now();
+}
+function rebuild(){modes=modeList();modeIdx=Math.min(modeIdx,modes.length-1);if(chordOn)return;fB=genField(modes[modeIdx]);fA=new Float32Array(fC);blend=0;kick=Math.max(kick,.8);}
+
+/* ---------- particles ---------- */
+const px=new Float32Array(MAXP),py=new Float32Array(MAXP),dens=new Uint16Array(GW*GH),tex8=new Uint8Array(GW*GH);
+const disc=()=>S.plate!=='sq';
+function spawn(i){if(disc()){let x,y;do{x=Math.random()*2-1;y=Math.random()*2-1;}while(x*x+y*y>1);px[i]=x;py[i]=y;}else{px[i]=Math.random()*2-1;py[i]=Math.random()*2-1;}}
+function scatter(){for(let i=0;i<MAXP;i++)spawn(i);}
+scatter();
+let kick=0;
+function step(str,splat){
+  const N=S.count,H=(F-1)/2,set=S.settle*str,bo=S.bounce*str,wt=S.weight*str,dk=disc();
+  const sc=S.size*GH/2,cx=GW/2,cy=GH/2;
+  if(splat)dens.fill(0);
+  for(let i=0;i<N;i++){
+    let x=px[i],y=py[i];
+    if(str>0){
+      let fx=(x+1)*H,fy=(y+1)*H,ix=fx|0,iy=fy|0;if(ix>F-2)ix=F-2;if(iy>F-2)iy=F-2;if(ix<0)ix=0;if(iy<0)iy=0;
+      const tx=fx-ix,ty=fy-iy,o=iy*F+ix,w00=(1-tx)*(1-ty),w10=tx*(1-ty),w01=(1-tx)*ty,w11=tx*ty;
+      const u=fC[o]*w00+fC[o+1]*w10+fC[o+F]*w01+fC[o+F+1]*w11;
+      const gx=GX[o]*w00+GX[o+1]*w10+GX[o+F]*w01+GX[o+F+1]*w11;
+      const gy=GY[o]*w00+GY[o+1]*w10+GY[o+F]*w01+GY[o+F+1]*w11;
+      const inv=1/(Math.sqrt(gx*gx+gy*gy)+1e-3),a=u<0?-u:u,jit=bo*a+wt;
+      x+=-set*u*gx*inv+(Math.random()-.5)*jit;y+=-set*u*gy*inv+(Math.random()-.5)*jit;
+      if(dk?x*x+y*y>1:(x<-1||x>1||y<-1||y>1)){spawn(i);x=px[i];y=py[i];}
+      px[i]=x;py[i]=y;
+    }
+    if(splat){const gx=(cx+x*sc)|0,gy=(cy+y*sc)|0;if(gx>=0&&gx<GW&&gy>=0&&gy<GH)dens[gy*GW+gx]++;}
+  }
+  if(splat){const area=dk?Math.PI*sc*sc:4*sc*sc,g=12/(N/area);for(let i=0;i<dens.length;i++){const v=dens[i]*g;tex8[i]=v>255?255:v;}}
+}
+for(let k=0;k<160;k++)step(1,false);
+
+/* ---------- WebGL ---------- */
+const vs=`attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;v.y=1.-v.y;gl_Position=vec4(p,0,1);}`;
+const fs=`precision highp float;varying vec2 v;uniform sampler2D d;uniform vec2 res,grid,tx;uniform float seed,lo,soft,speck,inv,frame,shape,half_;uniform vec3 cA,cB;
+float h(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
+void main(){
+ float c=texture2D(d,v).r*2.+texture2D(d,v+vec2(tx.x,0)).r+texture2D(d,v-vec2(tx.x,0)).r+texture2D(d,v+vec2(0,tx.y)).r+texture2D(d,v-vec2(0,tx.y)).r;c/=6.;
+ vec2 fc=gl_FragCoord.xy;float n1=h(fc*.013+seed),n2=h(fc*.017+seed*1.7+3.1),n3=h(fc*.011-seed*2.3+7.7);
+ float sand=step(n1,smoothstep(lo,lo+soft,c));
+ sand=max(sand,step(n2,speck));
+ vec2 g=(v-.5)*grid;float pl;
+ if(shape<.5){vec2 q=abs(g)-half_;pl=max(q.x,q.y);}else pl=length(g)-half_;
+ if(frame>.5){float e=abs(pl);float w=1.4+n3*1.2;if(shape<.5){vec2 q=abs(g);if(q.y>half_+1.||q.x>half_+1.)e=99.;}sand=max(sand,step(e,w)*step(.12,n3));}
+ float m=0.;
+ if(inv>.5&&inv<1.5)m=step(pl,0.);
+ else if(inv>1.5&&inv<2.5){float r=length(g/vec2(grid.x*.36,grid.y*.62));m=step(n3,smoothstep(1.,.62,r));}
+ else if(inv>2.5)m=1.;
+ vec3 bg=mix(cA,cB,m),fg=mix(cB,cA,m);
+ gl_FragColor=vec4(mix(bg,fg,sand),1);}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const pl=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(pl);gl.vertexAttribPointer(pl,2,gl.FLOAT,false,0,0);
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
+gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,tex8);
+const U={};['res','grid','tx','seed','lo','soft','speck','inv','frame','shape','half_','cA','cB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+gl.uniform3f(U.cA,23/255,23/255,25/255);gl.uniform3f(U.cB,210/255,1,2/255);gl.uniform2f(U.grid,GW,GH);gl.uniform2f(U.tx,1/GW,1/GH);
+function resize(){const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);gl.viewport(0,0,cv.width,cv.height);}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+/* ---------- audio ---------- */
+let ac=null,an=null,bus=null,mon=null,recDest=null,osc=null,oscG=null,micSrc=null,audioEl=null,elSrc=null,src=null,sweep=false,muted=false;
+const fLo=60,fHi=2000,freqOf=v=>fLo*Math.pow(fHi/fLo,v/1000);
+function ensureAC(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;
+  bus=ac.createGain();mon=ac.createGain();bus.connect(an);an.connect(mon);mon.connect(ac.destination);recDest=ac.createMediaStreamDestination();an.connect(recDest);}
+function stopSrc(){if(chordAudio)stopChordAudio();if(osc){osc.stop();osc.disconnect();osc=null;}if(micSrc){micSrc.mediaStream.getTracks().forEach(t=>t.stop());micSrc.disconnect();micSrc=null;}if(audioEl)audioEl.pause();}
+function setSrcUI(s){src=s;stopAttract();if(chordOn){chordOn=false;logoOn=false;setMode(modeIdx,true);src=s;}document.querySelectorAll('.bar [data-src]').forEach(b=>b.classList.toggle('on',b.dataset.src===s));$('toneBox').classList.toggle('hide',s!=='tone');$('fileBox').classList.toggle('hide',s!=='file');}
+function startTone(){ensureAC();ac.resume();stopSrc();osc=ac.createOscillator();oscG=ac.createGain();oscG.gain.value=.25;osc.type=$('wave').value;osc.frequency.value=freqOf(+$('freq').value);osc.connect(oscG);oscG.connect(bus);osc.start();mon.gain.value=muted?0:1;setSrcUI('tone');}
+async function startMic(){ensureAC();ac.resume();try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});stopSrc();micSrc=ac.createMediaStreamSource(st);micSrc.connect(bus);mon.gain.value=0;setSrcUI('mic');}
+  catch(e){$('md').textContent='Mic blocked here · open in its own tab';}}
+function startFile(file){if(!file)return;ensureAC();ac.resume();stopSrc();if(!audioEl){audioEl=new Audio();audioEl.loop=true;elSrc=ac.createMediaElementSource(audioEl);elSrc.connect(bus);}
+  audioEl.src=URL.createObjectURL(file);audioEl.play().catch(()=>{});mon.gain.value=1;setSrcUI('file');$('playFile').textContent='Pause';}
+document.querySelectorAll('[data-src]').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.src;if(s==='tone'){if(chordOn&&!osc){chordOn=false;logoOn=false;setMode(modeIdx,true);}if(osc&&src==='tone'){stopSrc();src=null;b.classList.remove('on');b.textContent='Play tone';}else{startTone();b.textContent='Stop tone';}}else if(s==='mic')startMic();}));
+document.querySelectorAll('.fileIn').forEach(i=>i.addEventListener('change',()=>startFile(i.files[0])));
+$('playFile').onclick=()=>{if(!audioEl)return;if(audioEl.paused){audioEl.play();$('playFile').textContent='Pause';}else{audioEl.pause();$('playFile').textContent='Play';}};
+stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('drop');});
+stage.addEventListener('dragleave',()=>stage.classList.remove('drop'));
+stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('drop');startFile(e.dataTransfer.files[0]);});
+$('wave').onchange=()=>{if(osc)osc.type=$('wave').value;};
+$('sweep').onclick=()=>{sweep=!sweep;$('sweep').setAttribute('aria-pressed',sweep);if(sweep&&!osc)startTone();sweepT=Math.acos(1-2*(+$('freq').value/1000));};
+$('mute').onclick=()=>{muted=!muted;$('mute').setAttribute('aria-pressed',muted);if(mon&&src==='tone')mon.gain.value=muted?0:1;};
+let sweepT=0;
+const fbuf=new Float32Array(4096),tbuf=new Float32Array(2048);
+let level=0,peakHz=0,cand=-1,candN=0,lastSwitch=0;
+const NOTES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+function analyse(){
+  if(!an||(src==='tone'&&!osc)||(src==='chord'&&!chordAudio)||(src==='file'&&(!audioEl||audioEl.paused))){level*=.9;return;}
+  an.getFloatTimeDomainData(tbuf);let s=0;for(let i=0;i<tbuf.length;i++)s+=tbuf[i]*tbuf[i];const rms=Math.sqrt(s/tbuf.length);level+=(rms-level)*.2;
+  an.getFloatFrequencyData(fbuf);const bw=ac.sampleRate/an.fftSize,b0=Math.floor(50/bw),b1=Math.min(fbuf.length-2,Math.ceil(4000/bw));
+  let bi=-1,bv=-72;for(let i=b0;i<b1;i++)if(fbuf[i]>bv){bv=fbuf[i];bi=i;}
+  if(bi<0||rms<.004)return;
+  const a=fbuf[bi-1],b=fbuf[bi],c=fbuf[bi+1],off=.5*(a-c)/(a-2*b+c||1);peakHz=(bi+off)*bw;
+  if(S.lock||chordOn)return;
+  const t=Math.log(Math.max(fLo,Math.min(fHi,peakHz))/fLo)/Math.log(fHi/fLo),idx=Math.min(modes.length-1,Math.floor(t*modes.length));
+  if(idx===cand)candN++;else{cand=idx;candN=0;}
+  if(idx!==modeIdx&&candN>5&&performance.now()-lastSwitch>300)setMode(idx,false);
+}
+
+/* ---------- controls ---------- */
+const sliders={freq:v=>{const f=freqOf(v);if(osc)osc.frequency.setTargetAtTime(f,ac.currentTime,.03);return f.toFixed(0)+' Hz';},
+ sens:v=>{S.sens=v;return v;},fold:v=>{S.fold=v;if(S.plate==='sym')rebuild();return v*2;},
+ size:v=>{S.size=v/100;return v+'%';},swirl:v=>{S.swirl=v/100;rebuildSoon();return v;},ripple:v=>{S.ripple=v/100;rebuildSoon();return v;},
+ count:v=>{S.count=v*1000;return v+'k';},settle:v=>{S.settle=v/1000;return v;},bounce:v=>{S.bounce=v/1000;return v;},weight:v=>{S.weight=v/1000;return v;},
+ thr:v=>{S.thr=v/100;return v;},soft:v=>{S.soft=v/100;return v;},speck:v=>{S.speck=v/1000;return (v/10).toFixed(1)+'%';}};
+let rbT=0;function rebuildSoon(){clearTimeout(rbT);rbT=setTimeout(rebuild,60);}
+const setSl=(k,v,silent)=>{const el=$(k);el.value=v;const o=sliders[k](+el.value);$(k+'O').textContent=o;};
+Object.keys(sliders).forEach(k=>{$(k).addEventListener('input',()=>{$(k+'O').textContent=sliders[k](+$(k).value);});$(k+'O').textContent=sliders[k](+$(k).value);});
+function setPlate(p){S.plate=p;document.querySelectorAll('#plateSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));$('foldRow').classList.toggle('hide',p!=='sym');modes=modeList();modeIdx=Math.floor(modes.length*.3);for(let i=0;i<MAXP;i++)if(disc()&&px[i]*px[i]+py[i]*py[i]>1)spawn(i);fB=genField(modes[modeIdx]);fA=new Float32Array(fC);blend=0;kick=1;}
+document.querySelectorAll('#plateSeg button').forEach(b=>b.onclick=()=>setPlate(b.dataset.p));
+$('prev').onclick=()=>setMode(modeIdx-1,true);$('next').onclick=()=>setMode(modeIdx+1,true);
+$('lock').onchange=e=>S.lock=e.target.checked;
+$('inv').onchange=e=>S.inv=+e.target.value;$('frame').onchange=e=>S.frame=e.target.checked;$('live').onchange=e=>S.live=e.target.checked;
+$('scatter').onclick=()=>{scatter();kick=1;};
+let dl=null;try{window.fslHost&&window.fslHost.use&&window.fslHost.use('downloads').then(d=>dl=d).catch(()=>{});}catch(e){}
+async function saveFile(blob,name){
+  if(dl){try{await dl.save({filename:name,data:blob});return;}catch(e){try{await dl.save({filename:name,data:new Uint8Array(await blob.arrayBuffer())});return;}catch(e2){$('md').textContent='Save declined';return;}}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();}
+$('png').onclick=()=>{cv.toBlob(b=>saveFile(b,'chladni-'+label(modes[modeIdx]).replace(/[^\w]+/g,'-')+'.png'));};
+let rec=null,chunks=[];
+$('rec').onclick=()=>{
+  if(rec){rec.stop();return;}
+  try{const st=cv.captureStream(30);if(recDest)recDest.stream.getAudioTracks().forEach(t=>st.addTrack(t));
+    rec=new MediaRecorder(st,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm',videoBitsPerSecond:12e6});chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{saveFile(new Blob(chunks,{type:'video/webm'}),'chladni.webm');rec=null;$('rec').setAttribute('aria-pressed',false);$('rec').textContent='Record';};
+    rec.start();$('rec').setAttribute('aria-pressed',true);$('rec').textContent='Stop';}catch(e){$('md').textContent='Recording not available here';}
+};
+const PRESETS=[
+ ['Lattice',{plate:'sq',size:66,inv:0,frame:false,swirl:0,ripple:0,thr:12,soft:16,weight:10,mode:.35}],
+ ['Framed plate',{plate:'sq',size:100,inv:0,frame:true,swirl:0,ripple:0,thr:12,soft:14,weight:8,mode:.55}],
+ ['Ink plate',{plate:'sq',size:100,inv:1,frame:true,swirl:0,ripple:0,thr:10,soft:14,weight:12,mode:.8}],
+ ['Rings',{plate:'ci',size:98,inv:0,frame:false,swirl:0,ripple:0,thr:12,soft:16,weight:8,mode:.55}],
+ ['Spokes',{plate:'ci',size:62,inv:0,frame:false,swirl:0,ripple:0,thr:14,soft:16,weight:8,mode:.3}],
+ ['Hex bloom',{plate:'sym',fold:3,size:96,inv:0,frame:false,swirl:0,ripple:0,thr:12,soft:16,weight:8,mode:.25}],
+ ['Twister',{plate:'sym',fold:3,size:62,inv:0,frame:false,swirl:45,ripple:30,thr:10,soft:20,weight:16,mode:.18}],
+ ['Halo',{plate:'sym',fold:3,size:62,inv:2,frame:false,swirl:40,ripple:25,thr:10,soft:20,weight:16,mode:.18}],
+ ['Starburst',{plate:'ci',size:96,inv:0,frame:false,swirl:20,ripple:40,thr:8,soft:24,weight:18,mode:.08}]];
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+function applyPreset(i){const p=PRESETS[i][1];
+  ['size','swirl','ripple','thr','soft','weight'].forEach(k=>setSl(k,p[k]));if(p.fold)setSl('fold',p.fold);
+  $('inv').value=p.inv;S.inv=p.inv;$('frame').checked=p.frame;S.frame=p.frame;setPlate(p.plate);clearTimeout(rbT);setMode(Math.floor(p.mode*modes.length),true);
+  document.querySelectorAll('#presets button').forEach((b,j)=>b.classList.toggle('on',j===i));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;applyPreset(+b.dataset.i);});
+/* ---------- Converge mark ---------- */
+const LOGO='data:image/png;base64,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';
+/* The mark is decomposed into plate vibration modes cos(nπx)cos(mπy). Each mode is one tone
+   (membrane scaling f = F0·√(n²+m²)). Summed, their still zones trace the Converge mark. */
+const MM=28,F0=70;let CT=null,TONES=[],chordOn=false,chordAudio=false,chordT0=0,chordDone=false,chordOsc=[];
+const C_={k:80,gap:.1};
+function buildLogo(done){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=F;const x=c.getContext('2d');
+  const h=F*.92,w=h*im.width/im.height;x.drawImage(im,(F-w)/2,(F-h)/2,w,h);const d=x.getImageData(0,0,F,F).data;
+  const D=new Float32Array(F*F),BIG=1e9;for(let i=0;i<F*F;i++)D[i]=d[i*4]>127?0:BIG;
+  const R=Math.SQRT2;let hi=-1e9,lo=1e9,P1=[0,0],P2=[0,0];
+  for(let j=0;j<F;j++)for(let i=0;i<F;i++){const o=j*F+i;if(!D[o]){if(i-j>hi){hi=i-j;P1=[i,j];}if(i-j<lo){lo=i-j;P2=[i,j];}}}
+  for(let j=0;j<F;j++)for(let i=0;i<F;i++){const o=j*F+i;let v=D[o];if(i>0)v=Math.min(v,D[o-1]+1);if(j>0){v=Math.min(v,D[o-F]+1);if(i>0)v=Math.min(v,D[o-F-1]+R);if(i<F-1)v=Math.min(v,D[o-F+1]+R);}D[o]=v;}
+  for(let j=F-1;j>=0;j--)for(let i=F-1;i>=0;i--){const o=j*F+i;let v=D[o];if(i<F-1)v=Math.min(v,D[o+1]+1);if(j<F-1){v=Math.min(v,D[o+F]+1);if(i<F-1)v=Math.min(v,D[o+F+1]+R);if(i>0)v=Math.min(v,D[o+F-1]+R);}D[o]=v;}
+  /* target: zero on the mark, ±1 away from it, sign flipping across the slash (keeps the sum balanced, like a real plate) */
+  const T=new Float32Array(F*F);for(let j=0;j<F;j++)for(let i=0;i<F;i++){const o=j*F+i,sd=(P2[0]-P1[0])*(j-P1[1])-(P2[1]-P1[1])*(i-P1[0]);T[o]=(sd<0?-1:1)*Math.min(1,D[o]/12);}
+  CT=[];const nrm=[];for(let n=0;n<MM;n++){const r=new Float32Array(F);let q=0;for(let i=0;i<F;i++){r[i]=Math.cos(Math.PI*n*i/(F-1));q+=r[i]*r[i];}CT.push(r);nrm.push(q);}
+  const A=new Float32Array(F*MM);for(let j=0;j<F;j++)for(let n=0;n<MM;n++){let q=0;const r=CT[n];for(let i=0;i<F;i++)q+=T[j*F+i]*r[i];A[j*MM+n]=q;}
+  const all=[];for(let ny=0;ny<MM;ny++)for(let nx=0;nx<MM;nx++){if(!ny&&!nx)continue;let q=0;const r=CT[ny];for(let j=0;j<F;j++)q+=r[j]*A[j*MM+nx];
+    const c=q/(nrm[ny]*nrm[nx]);all.push({ny,nx,c,e:Math.abs(c)*Math.sqrt(nrm[ny]*nrm[nx]),f:F0*Math.hypot(ny,nx)});}
+  TONES=all.sort((p,q)=>q.e-p.e).slice(0,96);toneInfo();done();};im.src=LOGO;}
+function toneInfo(){const t=TONES.slice(0,C_.k);if(!t.length)return;const fs=t.map(x=>x.f);
+  $('chordInfo').textContent=`${t.length} tones · ${Math.min(...fs).toFixed(0)}–${Math.max(...fs).toFixed(0)} Hz · ${(t.length*C_.gap+.6).toFixed(1)} s build`;}
+function chordWeights(ts){const k=Math.min(C_.k,TONES.length),w=new Float32Array(k);let on=0;for(let i=0;i<k;i++){w[i]=Math.max(0,Math.min(1,(ts-i*C_.gap)/.6));if(w[i]>0)on++;}return [w,on];}
+function chordField(ts){
+  const [w,on]=chordWeights(ts);const done=w[w.length-1]>=1;if(chordDone&&done)return on;
+  fC.fill(0);for(let t=0;t<w.length;t++){if(!w[t])continue;const T=TONES[t],a=w[t]*T.c,cy=CT[T.ny],cx=CT[T.nx];
+    for(let j=0;j<F;j++){const v=a*cy[j],o=j*F;for(let i=0;i<F;i++)fC[o+i]+=v*cx[i];}}
+  let mx=1e-6;for(let i=0;i<fC.length;i++){const v=fC[i]<0?-fC[i]:fC[i];if(v>mx)mx=v;}const k=1/mx;for(let i=0;i<fC.length;i++)fC[i]*=k;
+  grads();blend=1;chordDone=done;return on;}
+function stopChordAudio(){chordOsc.forEach(o=>{try{o.stop();o.disconnect();}catch(e){}});chordOsc=[];chordAudio=false;$('chordBtn').setAttribute('aria-pressed',false);$('chordPlay').textContent='Play chord';}
+function applyChord(withAudio){if(!TONES.length)return;
+  ['swirl','ripple'].forEach(k=>setSl(k,0));setSl('size',92);setSl('thr',9);setSl('soft',14);setSl('weight',26);
+  $('inv').value=0;S.inv=0;$('frame').checked=false;S.frame=false;setPlate('sq');clearTimeout(rbT);
+  logoOn=true;chordOn=true;chordDone=false;chordT0=performance.now();kick=1.2;lastSwitch=chordT0;
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('on'));
+  if(withAudio){ensureAC();ac.resume();stopSrc();const k=Math.min(C_.k,TONES.length),t0=ac.currentTime+.05;let sum=0;for(let i=0;i<k;i++)sum+=Math.abs(TONES[i].c);
+    for(let i=0;i<k;i++){const T=TONES[i],o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=T.f;g.gain.setValueAtTime(0,t0);
+      g.gain.setValueAtTime(0,t0+i*C_.gap);g.gain.linearRampToValueAtTime(.55*Math.abs(T.c)/sum,t0+i*C_.gap+.6);o.connect(g);g.connect(bus);o.start(t0);chordOsc.push(o);}
+    chordAudio=true;mon.gain.value=muted?0:1;src='chord';stopAttract();document.querySelectorAll('.bar [data-src]').forEach(b=>b.classList.remove('on'));
+    $('chordBtn').setAttribute('aria-pressed',true);$('chordPlay').textContent='Stop chord';}
+}
+function toggleChord(){if(chordAudio){stopChordAudio();src=null;}else applyChord(true);}
+$('chordBtn').onclick=toggleChord;$('chordPlay').onclick=toggleChord;
+$('chordK').addEventListener('input',()=>{C_.k=+$('chordK').value;$('chordKO').textContent=C_.k;chordDone=false;toneInfo();});
+$('chordGap').addEventListener('input',()=>{C_.gap=$('chordGap').value/1000;$('chordGapO').textContent=$('chordGap').value+' ms';toneInfo();});
+$('chordShow').onclick=()=>applyChord(false);
+/* attract loop: the mark builds from its tones, then presets cycle until someone touches the page */
+const SEQ=['L',5,3,0,'L',6,2,4,'L',1,7,8];let attract=true,atStep=0,atT=0;
+function stopAttract(){if(!attract)return;attract=false;$('tag').textContent='✦ Live';}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('summary'))return;stopAttract();},true));
+function attractTick(dt){if(!attract||!TONES.length)return;atT+=dt;const dur=SEQ[atStep]==='L'?C_.k*C_.gap+4:5.5;if(atT<dur)return;atT=0;atStep=(atStep+1)%SEQ.length;const s=SEQ[atStep];if(s==='L')applyChord(false);else applyPreset(s);}
+addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;
+  if(e.key==='ArrowRight'){setMode(modeIdx+1,true);e.preventDefault();}else if(e.key==='ArrowLeft'){setMode(modeIdx-1,true);e.preventDefault();}
+  else if(e.key===' '){e.preventDefault();$('toneBtn').click();}
+  else if(e.key==='s'||e.key==='S'){scatter();kick=1;}
+  else if(e.key==='i'||e.key==='I'){S.inv=(S.inv+1)%4;$('inv').value=S.inv;}
+  else if(e.key==='f'||e.key==='F'){S.frame=!S.frame;$('frame').checked=S.frame;}
+  else if(e.key==='c'||e.key==='C')toggleChord();});
+setPlate('sq');blend=1;fC=new Float32Array(fB);fA=fB;grads();kick=0;
+buildLogo(()=>{scatter();applyChord(false);});
+
+/* ---------- loop ---------- */
+let last=performance.now(),frameN=0;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;frameN++;
+  if(sweep&&osc){sweepT+=dt*.18;const v=(1-Math.cos(sweepT))*500;$('freq').value=v;$('freqO').textContent=sliders.freq(v);}
+  analyse();attractTick(dt);let chordN=0;if(chordOn)chordN=chordField((now-chordT0)/1000);
+  if(blend<1){blend=Math.min(1,blend+dt/.45);const e=blend*blend*(3-2*blend);for(let i=0;i<fC.length;i++)fC[i]=fA[i]+(fB[i]-fA[i])*e;grads();}
+  kick*=Math.pow(.6,dt);
+  const str=Math.max(Math.min(1.2,level*S.sens),kick,chordOn?.7:0);
+  step(str,true);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.LUMINANCE,gl.UNSIGNED_BYTE,tex8);
+  gl.uniform1f(U.seed,S.live?(frameN%97)*.6180339:.37);gl.uniform1f(U.lo,S.thr);gl.uniform1f(U.soft,S.soft);gl.uniform1f(U.speck,S.speck);
+  gl.uniform1f(U.inv,S.inv);gl.uniform1f(U.frame,S.frame?1:0);gl.uniform1f(U.shape,disc()?1:0);gl.uniform1f(U.half_,S.size*GH/2);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  if(frameN%4===0){$('lvl').style.height=Math.min(100,str*62)+'%';
+    if(chordOn){$('hz').textContent=chordAudio&&chordN?TONES[chordN-1].f.toFixed(1)+' Hz':'CONVERGE';$('md').textContent=`${chordN} / ${Math.min(C_.k,TONES.length)} tones · converge chord`;}
+    else if(peakHz>0&&level>.004){const mi=Math.round(69+12*Math.log2(peakHz/440));$('hz').textContent=peakHz.toFixed(1)+' Hz';$('md').textContent=NOTES[(mi%12+12)%12]+Math.floor(mi/12-1)+' · '+label(modes[modeIdx]);}
+    else{$('hz').textContent=src?'QUIET':'CONVERGE';$('md').textContent=label(modes[modeIdx]);}}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

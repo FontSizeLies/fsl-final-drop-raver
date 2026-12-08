@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sacred Waste Teardown</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script>window.__swModel=new Promise(function(ok,no){var s=document.createElement("script");s.src="sw-model.js";s.async=true;s.onerror=no;s.onload=function(){try{var d=function(t){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(t).buffer;var b=atob(t),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};var h=window.SW_HUMAN;ok({glb:d(window.SW_GLB),human:{n:h.n,raw:h.d.map(d)}});window.SW_GLB=window.SW_HUMAN=null}catch(e){no(e)}};document.head.appendChild(s)});</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one pinned stage inside a tall scroll track; the suit strips piece by piece, labels ride the pieces. */
+:root{
+  --bg:#07070a; --bg-2:#101016; --fg:#ece9e4; --muted:#8b8893; --line:#2a2a33;
+  --accent:#ff2a3d; --glow:#ff5a68;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--fg)}
+body{margin:0;font:15px/1.6 var(--display);-webkit-font-smoothing:antialiased}
+.track{position:relative;height:230vh}
+.stage{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(120% 80% at 50% 38%,var(--bg-2),var(--bg) 70%)}
+canvas{display:block;width:100%;height:100%}
+.labels{position:absolute;inset:0;pointer-events:none}
+.labels svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.labels line{stroke:var(--fg);stroke-opacity:.55;stroke-width:1}
+.labels circle{fill:var(--accent)}
+.tag{position:absolute;left:0;top:0;transform:translate(-9999px,0);white-space:nowrap;display:grid;gap:2px;padding:6px 9px;background:rgba(7,7,10,.72);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .25s,border-color .25s}
+.tag b{font:700 13px/1.15 var(--display);letter-spacing:.01em}
+.tag span{font:400 10px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tag .n{color:var(--accent)}
+.tag.now{border-color:var(--accent)}
+.hud{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));display:grid;gap:10px;pointer-events:none}
+.hud-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font:500 11px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.hud-row strong{color:var(--fg);font:700 clamp(18px,2.6vw,28px)/1 var(--display);letter-spacing:-.01em;text-transform:none}
+.ticks{display:grid;grid-auto-flow:column;gap:4px}
+.ticks i{height:3px;background:var(--line);transition:background .25s}
+.ticks i.on{background:var(--accent)}
+.top{position:absolute;top:max(16px,env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;font:500 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.load[hidden]{display:none!important}
+@media (max-width:640px){.tag:not(.now){opacity:0}.track{height:210vh}}
+@media (prefers-reduced-motion:reduce){.tag,.ticks i{transition:none}}
+</style>
+</head>
+<body>
+<section class="track" id="track">
+  <div class="stage" id="stage" tabindex="0" role="slider" aria-label="Sacred Waste teardown. Scroll, or use the arrow keys, to strip the suit." aria-valuemin="0" aria-valuemax="9" aria-valuenow="0">
+    <canvas id="c"></canvas>
+    <div class="labels" id="labels"><svg id="leaders"></svg></div>
+    <div class="top"><span>Teardown</span><span id="count">0 / 9 off</span></div>
+    <div class="hud">
+      <div class="hud-row"><strong id="now">Fully suited</strong><span id="hint">Scroll to strip</span></div>
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="load" id="load">Loading suit model</div>
+  </div>
+</section>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/meshopt_decoder.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+(() => {
+const STEPS = [
+  { key: "helm",   name: "Helmet",            note: "visor, crown, otics",          groups: ["Sacred_Waste_Helmet"], dir: [0, 1, 0.15], dist: 0.30 },
+  { key: "pack",   name: "Jetpack",           note: "spine mount, thrusters",       groups: ["JetPack_Parent"], dir: [0, 0.1, -1], dist: 0.42 },
+  { key: "collar", name: "Collar + neck seal", note: "three collar rings",           groups: ["Collar_1", "Collar_2", "Collar_3", "Neck_Cover_hp"], dir: [0, 0.75, 0.6], dist: 0.2 },
+  { key: "mantle", name: "Mantle",            note: "cape, shoulder blocks, patch", groups: ["Mantle", "Shoulder_Blocks", "Middle_Patch"], dir: [0, 0.55, -0.8], dist: 0.24 },
+  { key: "gaunt",  name: "Gauntlets",         note: "left + right",                 groups: ["Gauntlet_L", "Gauntlet_R"], side: true, dir: [1, 0.05, 0.1], dist: 0.3 },
+  { key: "hose",   name: "Arm hoses",         note: "left + right",                 groups: ["Arm_Hose", "Arm_Hose.001"], side: true, dir: [1, 0.15, 0], dist: 0.17 },
+  { key: "belt",   name: "Belt + hip pads",   note: "",                             groups: ["Belt"], dir: [0, 0.05, 1], dist: 0.3 },
+  { key: "chaps",  name: "Chaps",             note: "",                             groups: ["Chaps"], dir: [0, -0.25, 1], dist: 0.24 },
+  { key: "boots",  name: "Boots",             note: "",                             groups: ["Atmos_Boot.001_High"], dir: [0, -0.35, 1], dist: 0.28 },
+];
+const N = STEPS.length;
+const $ = (id) => document.getElementById(id);
+const track = $("track"), stage = $("stage"), canvas = $("c"), labels = $("labels"), leaders = $("leaders");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+$("ticks").innerHTML = STEPS.map(() => "<i></i>").join("");
+const ticks = [...$("ticks").children];
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 3, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff4a5a, 1.2); rim.position.set(-3, 2, -3); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xbfc4d6, 0x16121a, 0.35));
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+
+let parts = [], center = new THREE.Vector3(), H = 1.8, ready = false, boxA = null, boxB = null;
+let target = 0, prog = 0, frame = 0, last = 0, shown = -2;
+const tags = [];
+
+const loader = new THREE.GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const onModel = (gltf) => {
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (o.parent && o.parent.userData && o.parent.userData.grp === "Human" || o.userData.grp === "Human") o.material = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.55, metalness: 0, envMapIntensity: 0.22 });
+    else if (m.name === "glow") o.material = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.6, 1.6, 1.6), toneMapped: false });
+    else { m.vertexColors = true; m.envMapIntensity = m.name === "metal" ? 1.15 : 0.6; }
+  });
+  const hm = buildHuman();
+  if (hm) root.add(hm);
+  scene.add(root);
+  const box = new THREE.Box3().setFromObject(root);
+  box.getCenter(center); H = box.max.y - box.min.y;
+  const byGroup = {};
+  root.children.forEach((n) => { const g = n.userData.grp; (byGroup[g] ||= []).push(n); });
+  parts = STEPS.map((s, i) => {
+    const groups = s.groups.filter((g) => byGroup[g]).map((g) => {
+      const nodes = byGroup[g];
+      const b = new THREE.Box3(); nodes.forEach((n) => b.expandByObject(n));
+      const c = b.getCenter(new THREE.Vector3());
+      const d = new THREE.Vector3(...s.dir);
+      if (s.side) d.x *= Math.sign(c.x - center.x) || 1;
+      d.normalize().multiplyScalar(s.dist * H);
+      return { nodes, base: nodes.map((n) => n.position.clone()), c, d, count: nodes.length };
+    });
+    const count = groups.reduce((a, g) => a + g.count, 0);
+    const subText = [s.note, count > 1 ? count + " parts" : ""].filter(Boolean).join(" · ");
+    const el = document.createElement("div");
+    el.className = "tag";
+    el.innerHTML = `<span class="n">${String(i + 1).padStart(2, "0")}</span><b>${s.name}</b><span>${subText}</span>`;
+    labels.appendChild(el);
+    tags.push(el);
+    return { step: s, groups, el, s: -1 };
+  });
+  const ex = new THREE.Box3().copy(box);
+  parts.forEach((pt) => pt.groups.forEach((g) => g.nodes.forEach((n) => { const b = new THREE.Box3().setFromObject(n); b.translate(g.d); ex.union(b); })));
+  boxA = box; boxB = ex;
+  $("load").hidden = true;
+  ready = true;
+  resize();
+  kick();
+};
+const failed = () => { $("load").textContent = "The suit model could not load. Reload the page to try again."; };
+let humanData = null;
+window.__swModel.then((m) => {
+  humanData = m.human;
+  try { loader.parse(m.glb, "", onModel, failed); } catch (e) { failed(); }
+}, failed);
+
+const humanU = { uPos: { value: 0 } };
+function buildHuman() {
+  const h = humanData; if (!h) return null;
+  const [nv, nt, lx, ly, lz, sx, sy, sz] = h.n.split(",").map(Number);
+  const raw = h.raw;
+  const g = new THREE.BufferGeometry();
+  const pq = new Uint16Array(raw[0]), pf = new Float32Array(pq.length);
+  for (let i = 0; i < nv; i++) { pf[i * 3] = lx + pq[i * 3] * sx; pf[i * 3 + 1] = ly + pq[i * 3 + 1] * sy; pf[i * 3 + 2] = lz + pq[i * 3 + 2] * sz; }
+  g.setAttribute("position", new THREE.BufferAttribute(pf, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(raw[1]), 3, true));
+  const dq = new Int16Array(raw[2]), d = new Float32Array(dq.length);
+  for (let i = 0; i < dq.length; i++) d[i] = dq[i] / 10000;
+  g.setAttribute("aD", new THREE.BufferAttribute(d, 3));
+  const rq = new Uint8Array(raw[3]), r = new Float32Array(nv);
+  for (let i = 0; i < nv; i++) r[i] = rq[i] / 25 - 1;
+  g.setAttribute("aRel", new THREE.BufferAttribute(r, 1));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw[4]), 1));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.58, metalness: 0, envMapIntensity: 0.14 });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uPos = humanU.uPos;
+    sh.vertexShader = "attribute vec3 aD;\nattribute float aRel;\nuniform float uPos;\n" + sh.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nfloat held = aRel < -0.5 ? 0.0 : 1.0 - smoothstep(aRel - 0.05, aRel + 0.35, uPos);\ntransformed += aD * held;");
+  };
+  const m = new THREE.Mesh(g, mat);
+  m.userData.grp = "Human";
+  return m;
+}
+
+function standIn() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.5, metalness: 0, envMapIntensity: 0.22 });
+  const seg = (from, to, radii) => {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), L = a.distanceTo(b);
+    const pts = radii.map(([t, r]) => new THREE.Vector2(r, t * L));
+    pts.unshift(new THREE.Vector2(0, 0)); pts.push(new THREE.Vector2(0, L));
+    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), mat);
+    m.position.copy(b);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
+    g.add(m);
+  };
+  const blob = (pos, scale) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), mat); m.position.set(...pos); m.scale.set(...scale); g.add(m); };
+  for (const [top, ank] of [[[-0.146, 0.42, -0.086], [-0.123, 0.09, -0.058]], [[0.134, 0.42, -0.08], [0.123, 0.09, -0.058]]]) {
+    seg(top, ank, [[0.01, 0.034], [0.25, 0.04], [0.62, 0.05], [0.9, 0.052], [0.99, 0.05]]);
+    blob([ank[0], 0.075, ank[2]], [0.038, 0.04, 0.044]);
+    blob([ank[0], 0.045, ank[2] + 0.045], [0.046, 0.036, 0.11]);
+  }
+  seg([0, 1.58, -0.03], [0, 1.44, -0.038], [[0.02, 0.056], [0.5, 0.05], [0.98, 0.052]]);
+  blob([0, 1.65, -0.022], [0.078, 0.098, 0.09]);
+  blob([0, 1.598, 0.022], [0.052, 0.044, 0.052]);
+  return g;
+}
+
+const ease = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const tmp = new THREE.Vector3();
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  draw();
+}
+
+function frameCamera(p) {
+  const az = THREE.MathUtils.degToRad(28 - 58 * p + (p > 0.08 && p < 0.32 ? -38 * Math.sin(((p - 0.08) / 0.24) * Math.PI) : 0));
+  const t = ease(Math.min(1, p * 3.2));
+  const b = new THREE.Box3(boxA.min.clone().lerp(boxB.min, t), boxA.max.clone().lerp(boxB.max, t));
+  const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect);
+  const halfH = sz.y / 2 * 1.08 + 0.04 * H, halfW = Math.max(sz.x, sz.z) / 2 * 1.04;
+  const dist = Math.max(halfH / Math.tan(vf), halfW / Math.tan(hf)) + Math.max(sz.x, sz.z) * 0.5;
+  const look = c.clone().add(new THREE.Vector3(0, -0.03 * H, 0));
+  camera.position.set(look.x + Math.sin(az) * dist, look.y + 0.06 * H, look.z + Math.cos(az) * dist);
+  camera.lookAt(look);
+  camera.updateMatrixWorld();
+}
+
+function draw() {
+  if (!ready) return;
+  const pos = prog * N;
+  humanU.uPos.value = pos;
+  frameCamera(prog);
+  let lines = "";
+  const placed = [];
+  const W = stage.clientWidth, Hh = stage.clientHeight;
+  parts.forEach((pt, i) => {
+    const s = ease((pos - i) / 0.85);
+    if (Math.abs(s - pt.s) > 1e-4) {
+      pt.s = s;
+      pt.groups.forEach((g) => g.nodes.forEach((n, k) => n.position.copy(g.base[k]).addScaledVector(g.d, s)));
+    }
+    const show = s > 0.04;
+    pt.el.style.opacity = show ? "" : "0";
+    pt.el.classList.toggle("now", show && s < 0.999 || (i === Math.min(N - 1, Math.floor(pos)) && prog < 1));
+    if (!show || !pt.groups.length) { pt.el.style.transform = "translate(-9999px,0)"; return; }
+    let best = null;
+    for (const g of pt.groups) {
+      tmp.copy(g.c).addScaledVector(g.d, s).project(camera);
+      const x = (tmp.x * 0.5 + 0.5) * W, y = (-tmp.y * 0.5 + 0.5) * Hh;
+      if (!best || x > best.x) best = { x, y };
+    }
+    const side = best.x > W * 0.5 ? 1 : -1;
+    const w = pt.el.offsetWidth, h = pt.el.offsetHeight;
+    let tx = side > 0 ? best.x + 44 : best.x - 44 - w;
+    tx = Math.max(8, Math.min(W - w - 8, tx));
+    placed.push({ pt, side, ax: best.x, ay: best.y, tx, ty: best.y - 26 - h / 2, w, h });
+  });
+  for (const sd of [-1, 1]) {
+    const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ty - b.ty);
+    let floor = 40;
+    for (const q of col) { q.ty = Math.max(q.ty, floor); floor = q.ty + q.h + 6; }
+    const over = floor - 6 - (Hh - 96);
+    if (over > 0) for (const q of col) q.ty -= over;
+  }
+  for (const q of placed) {
+    q.pt.el.style.transform = `translate(${q.tx.toFixed(1)}px,${q.ty.toFixed(1)}px)`;
+    const ex = q.side > 0 ? q.tx : q.tx + q.w;
+    const hidden = innerWidth <= 640 && !q.pt.el.classList.contains("now");
+    if (!hidden) lines += `<line x1="${q.ax.toFixed(1)}" y1="${q.ay.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${(q.ty + q.h / 2).toFixed(1)}"/><circle cx="${q.ax.toFixed(1)}" cy="${q.ay.toFixed(1)}" r="2.5"/>`;
+  }
+  leaders.innerHTML = lines;
+  const off = parts.filter((p) => p.s > 0.98).length;
+  const cur = prog >= 0.999 ? N : prog <= 0.002 ? -1 : Math.min(N - 1, Math.floor(pos));
+  if (cur !== shown) {
+    shown = cur;
+    $("now").textContent = cur === -1 ? "Fully suited" : cur === N ? "Base layer" : STEPS[cur].name;
+    $("hint").textContent = cur === N ? "Scroll up to suit up" : cur === -1 ? "Scroll to strip" : String(cur + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0");
+  }
+  ticks.forEach((t, i) => t.classList.toggle("on", parts[i] && parts[i].s > 0.5));
+  $("count").textContent = off + " / " + N + " off";
+  stage.setAttribute("aria-valuenow", String(off));
+  stage.setAttribute("aria-valuetext", $("now").textContent);
+  renderer.render(scene, camera);
+}
+
+function progressNow() {
+  const r = track.getBoundingClientRect();
+  const room = track.offsetHeight - innerHeight;
+  return Math.min(1, Math.max(0, -r.top / Math.max(1, room)));
+}
+function tick(now) {
+  const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
+  last = now;
+  prog = still.matches ? target : prog + (target - prog) * (1 - Math.exp(-dt / 0.14));
+  if (Math.abs(target - prog) < 0.0004) prog = target;
+  draw();
+  frame = prog !== target ? requestAnimationFrame(tick) : 0;
+}
+function kick() { target = progressNow(); if (!frame) { last = 0; frame = requestAnimationFrame(tick); } }
+let frozen = false;
+addEventListener("scroll", () => { if (!frozen) kick(); }, { passive: true });
+addEventListener("resize", resize);
+stage.addEventListener("keydown", (e) => {
+  let to = null;
+  const step = 1 / N;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") to = Math.min(1, Math.round(target * N + 1) * step);
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") to = Math.max(0, Math.round(target * N - 1) * step);
+  if (e.key === "Home") to = 0;
+  if (e.key === "End") to = 1;
+  if (to === null) return;
+  e.preventDefault();
+  scrollTo({ top: track.offsetTop + to * (track.offsetHeight - innerHeight), behavior: still.matches ? "auto" : "smooth" });
+});
+window.__swSet = (p) => { frozen = true; target = prog = p; draw(); };
+resize();
+})();
+</script>
+</body>
+</html>

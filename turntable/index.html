@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Best of Monstercat — Turntable</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { height: 100%; margin: 0; background: #1a0c21; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+  #stage.ready canvas { opacity: 1; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sr:focus-visible { width: auto; height: auto; margin: 0; clip-path: none; left: 16px; top: 16px; padding: 8px 12px; border-radius: 8px;
+    background: #fff; color: #111; font: 600 14px/1.2 system-ui, sans-serif; z-index: 2; }
+  #sound { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #fff;
+    background: rgba(255,255,255,.12); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s, background .2s; }
+  #sound.on { opacity: 1; pointer-events: auto; }
+  #sound:hover { background: rgba(255,255,255,.22); }
+  #sound:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #sound[aria-pressed="true"] .wave { display: none; }
+  #sound[aria-pressed="false"] .cross { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <button class="sr" data-play="tokyo">Play Best of Tokyo Machine</button>
+  <button class="sr" data-play="rameses">Play Best of Rameses B</button>
+  <button id="sound" aria-pressed="false" aria-label="Mute sound">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5m0-5l-5 5"/></svg>
+  </button>
+  <p class="sr" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+/* ───────────────────────── Records ─────────────────────────
+   Add a record: put its label, cover and audio in assets/ and add a home pose (world units). */
+const RECORDS = [
+  { id: 'tokyo',   title: 'Best of Tokyo Machine', label: 'assets/label-tokyo.jpg',   cover: 'assets/cover-tokyo.jpg',   audio: 'assets/tokyo-machine.mp3', gain: 1.0 },
+  { id: 'rameses', title: 'Best of Rameses B',     label: 'assets/label-rameses.jpg', cover: 'assets/cover-rameses.jpg', audio: 'assets/rameses-b.mp3',     gain: 0.5 },
+];
+
+/* ───────────────────────── Look ───────────────────────── */
+const LOOK = {
+  floor: 0x5a2470, deck: [.845, .855, .89], deckEdge: 0xe9ebf0, text: 0x70717a, sleeveEdge: 0x060606,
+  blackMetal: 0xf2f2f2, chrome: [1.32, 1.32, 1.32],
+  fog: { near: 1.0, far: 0.955 },                     // multipliers on the source file's fog range
+  pad: .055,                                         // breathing room around the set, as a share of its size
+  portrait: { from: 1.3, to: .8 },                   // between these aspect ratios the camera swings round to face the set head-on
+  rpm: 33.333,
+};
+
+const stage = document.getElementById('stage');
+const statusEl = document.getElementById('status');
+const soundBtn = document.getElementById('sound');
+const rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+
+/* ───────────────────────── Loading ───────────────────────── */
+const texLoader = new THREE.TextureLoader();
+const tex = (url, srgb = true) => new Promise((ok, err) => texLoader.load(url, t => {
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; ok(t);
+}, undefined, err));
+
+async function loadScene() {       // transforms, arm poses and a few quantised meshes carried over from the source file
+  const head = await (await fetch('assets/scene.json')).json();
+  head.bin = Uint8Array.from(atob(head.bin), c => c.charCodeAt(0)).buffer;
+  return head;
+}
+
+const [S, tBlack, tChrome, tBrushed, ...recTex] = await Promise.all([
+  loadScene(), tex('assets/matcap-black.jpg'), tex('assets/matcap-chrome.jpg'), tex('assets/brushed.jpg'),
+  ...RECORDS.flatMap(r => [tex(r.label), tex(r.cover)]),
+]);
+
+/* ───────────────────────── Renderer, camera ───────────────────────── */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { stage.insertAdjacentHTML('beforeend', '<p style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#cbb8d6;font:500 15px/1.4 system-ui,sans-serif;text-align:center;padding:24px">This turntable needs WebGL, which this browser has switched off.</p>'); throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+stage.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+const camM = new THREE.Matrix4().fromArray(S.world.camera);
+const camDepthScale = new THREE.Vector3().setFromMatrixColumn(camM, 2).length();   // Spline stores a stretched camera axis
+scene.fog = new THREE.Fog(0x000000, S.fog.near * camDepthScale * LOOK.fog.near, S.fog.far * camDepthScale * LOOK.fog.far);
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 9000);
+const CAM = { pos: new THREE.Vector3(), wide: new THREE.Quaternion(), tall: new THREE.Quaternion(), pivot: new THREE.Vector3(-210, 120, 560), dist: 0 };
+camM.decompose(CAM.pos, CAM.wide, new THREE.Vector3());
+{ const f = new THREE.Vector3(0, 0, -1).applyQuaternion(CAM.wide), e = Math.asin(-f.y);      // same elevation, no yaw or roll
+  CAM.tall.setFromEuler(new THREE.Euler(-e, 0, 0)); CAM.dist = CAM.pivot.clone().sub(CAM.pos).dot(f); }
+const KEY = [];                                                                               // points the frame must contain
+
+function frame() {
+  const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
+  const t = 1 - THREE.MathUtils.smoothstep(w / h, LOOK.portrait.to, LOOK.portrait.from);
+  camera.quaternion.slerpQuaternions(CAM.wide, CAM.tall, t);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  camera.position.copy(CAM.pivot).addScaledVector(f, -CAM.dist);
+  const X = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), Y = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), v = new THREE.Vector3();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of KEY) { v.subVectors(p, camera.position); const x = v.dot(X), y = v.dot(Y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const bw = (x1 - x0) * (1 + 2 * LOOK.pad), bh = (y1 - y0) * (1 + 2 * LOOK.pad), s = Math.min(w / bw, h / bh);   // px per unit, contain
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = w / s / 2, hh = h / s / 2;
+  camera.left = cx - hw; camera.right = cx + hw; camera.top = cy + hh; camera.bottom = cy - hh;
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  renderer.setSize(w, h, false);
+  invalidate();
+}
+
+/* ───────────────────────── Geometry helpers ───────────────────────── */
+function fixWinding(g) {            // make faces point outwards, then build normals
+  const p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  let vol = 0;
+  for (let i = 0; i < ix.length; i += 3) { a.fromBufferAttribute(p, ix[i]); b.fromBufferAttribute(p, ix[i + 1]); c.fromBufferAttribute(p, ix[i + 2]); vol += a.dot(b.cross(c)); }
+  if (vol < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  g.computeVertexNormals(); return g;
+}
+function packed(name, z = 0) {      // quantised meshes carried over from the source file
+  const m = S.meshes[name], q = new Uint16Array(S.bin, m.pos, m.nv * m.dims), pos = new Float32Array(m.nv * 3);
+  for (let i = 0; i < m.nv; i++) for (let k = 0; k < 3; k++)
+    pos[i * 3 + k] = k < m.dims ? m.min[k] + q[i * m.dims + k] / 65535 * (m.max[k] - m.min[k]) : z;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(S.bin, m.idx, m.ni).slice(), 1));
+  return g;
+}
+function lathe(pts, seg = 96) {
+  const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
+  return fixWinding(g);
+}
+function slab(w, h, d, r, bevel = 0) {   // rounded rectangle in XY, thickness along Z, centred
+  const s = new THREE.Shape(), x = -w / 2 + bevel, y = -h / 2 + bevel, W = w - 2 * bevel, H = h - 2 * bevel, R = Math.max(r - bevel, .01), P = Math.PI;
+  s.moveTo(x + R, y); s.lineTo(x + W - R, y); s.absarc(x + W - R, y + R, R, -P / 2, 0);
+  s.lineTo(x + W, y + H - R); s.absarc(x + W - R, y + H - R, R, 0, P / 2);
+  s.lineTo(x + R, y + H); s.absarc(x + R, y + H - R, R, P / 2, P);
+  s.lineTo(x, y + R); s.absarc(x + R, y + R, R, P, 1.5 * P);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
+  return g.translate(0, 0, -(d - 2 * bevel) / 2);
+}
+function add(geometry, material, matrix, parent = scene) {
+  const m = new THREE.Mesh(geometry, material);
+  if (matrix) { m.matrixAutoUpdate = false; m.matrix.fromArray(matrix); }
+  parent.add(m); return m;
+}
+
+/* ───────────────────────── Materials ───────────────────────── */
+tBrushed.wrapS = tBrushed.wrapT = THREE.RepeatWrapping;
+const M = {
+
+  black:    new THREE.MeshMatcapMaterial({ matcap: tBlack, color: LOOK.blackMetal }),
+  blackFlat:new THREE.MeshMatcapMaterial({ matcap: tBlack, color: LOOK.blackMetal, flatShading: true }),
+  chrome:   new THREE.MeshMatcapMaterial({ matcap: tChrome, color: new THREE.Color(...LOOK.chrome) }),
+  chromeFlat:new THREE.MeshMatcapMaterial({ matcap: tChrome, color: new THREE.Color(...LOOK.chrome), flatShading: true }),
+  floor:    new THREE.MeshBasicMaterial({ color: LOOK.floor }),
+  deck:     new THREE.MeshBasicMaterial({ color: new THREE.Color(...LOOK.deck), map: tBrushed }),
+  table:    new THREE.ShaderMaterial({                       // black slab with two soft pools of light fixed to the tabletop
+    fog: true, uniforms: THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    vertexShader: `varying vec3 vW; varying vec3 vN;
+      #include <fog_pars_vertex>
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
+        vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec3 vW; varying vec3 vN;
+      #include <fog_pars_fragment>
+      float pool(vec2 c, float s) { vec2 d = (vW.xz - c) / s; return exp(-dot(d, d)); }
+      void main() {
+        float l = .0024 + .19 * pool(vec2(-257.0, 1687.0), 400.0) + .075 * pool(vec2(1150.0, 900.0), 390.0) + .012 * pool(vec2(300.0, 2300.0), 900.0);
+        l = l * step(.5, vN.y) + .03 * (1.0 - abs(vN.y)) * step(vN.y, .98) * step(.02, vN.y);
+        gl_FragColor = vec4(vec3(l), 1.0);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  }),
+  deckEdge: new THREE.MeshBasicMaterial({ color: LOOK.deckEdge }),
+  text:     new THREE.MeshBasicMaterial({ color: LOOK.text }),
+  sleeve:   new THREE.MeshBasicMaterial({ color: LOOK.sleeveEdge }),
+};
+
+/* ───────────────────────── Static set ───────────────────────── */
+add(new THREE.PlaneGeometry(60000, 60000), M.floor, S.world.floor);
+add(slab(9000, 14000, 232.5, 8, 3).translate(4500 - 1007.83, 0, 0), M.table, S.world.table);      // far edge stays where it was
+
+const deckTop = slab(665, 699, 18, 8, 2.2);
+{ const p = deckTop.attributes.position, uv = deckTop.attributes.uv;                                 // brushing runs front to back
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 665 * 1.6, p.getY(i) / 699 * 1.5); }
+add(deckTop, [M.deck, M.deckEdge], S.world.deckTop);
+add(slab(665, 699, 72, 8, 2), M.black, S.world.deckBody);
+add(packed('text', 5), M.text, S.world.text);
+
+add(lathe([[0, 3], [50, 6.2], [52.5, 6.5], [57.2, 6.5], [57.5, 6.1], [57.6, 5.1], [58.8, 5.1], [59.2, 4.6], [59.29, 3.8], [59.29, -4.1], [0, -4.1]], 128), M.chrome, S.world.platter);
+add(lathe([[0, 2.9], [40, 2.9], [52, 2.82], [57.2, 2.68], [62.7, 2.45], [64.8, 2.15], [65.41, 1.4], [65.41, -2.9]], 128), M.black, S.world.slipmat);
+add(lathe([[0, 4.74], [1.3, 3.5], [2.5, 2.3], [3.7, 1.1], [4.3, .5], [4.86, -.1], [4.86, -15.6]], 32), M.chrome, S.world.spindle);
+add(new THREE.CylinderGeometry(3.744, 3.744, 36.72, 32), M.black, S.world.post);
+add(slab(43.38, 32.56, 2.48, 2, .5), M.black, S.world.restPlate);
+
+/* ───────────────────────── Tonearm ───────────────────────── */
+const arm = new THREE.Group(); arm.rotation.order = 'YXZ'; arm.scale.setScalar(S.armRest.s[0]); scene.add(arm);
+add(lathe([[.78, -.5], [.8, -.6], [.89, -.625], [.98, -.6], [1, -.5], [1, .5], [.98, .6], [.89, .625], [.8, .6], [.78, .5], [.78, -.5]], 48).scale(1.5, 1, 7.3), M.chrome, S.armLocal.counterweight, arm);
+add(new THREE.SphereGeometry(9.29, 32, 20), M.black, S.armLocal.pivot, arm);
+add(fixWinding(packed('tube')), M.black, S.armLocal.tube, arm);
+add(fixWinding(packed('shell')), M.blackFlat, S.armLocal.shell, arm);
+add(fixWinding(packed('cartridge')), M.chromeFlat, S.armLocal.cartridge, arm);
+
+const spindle = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(S.world.spindle));
+const slipTop = S.world.slipmat[13] + 2.9 * 3.91;
+const REC_R = 243.7, REC_H = 4, REC_Y = slipTop + REC_H / 2 + .25, HOVER_Y = 300;
+const ARM_LEN = S.armLocal.cartridge[14] * arm.scale.x, ARM_SIDE = S.armLocal.cartridge[12] * arm.scale.x;
+const STYLUS_DROP = (3.946 - S.armLocal.cartridge[13]) * arm.scale.x;
+
+const [rx, ry, rz] = S.armRest.p, up = S.armStates['State'].p, cue = S.armStates['State 2'].p;
+const pitchDown = Math.asin(clamp((cue[1] - STYLUS_DROP - (REC_Y + REC_H / 2)) / ARM_LEN, -1, 1));
+function yawFor(radius) {             // arm angle that puts the stylus at a given distance from the spindle
+  let a = rad(-70), b = rad(-15);
+  for (let i = 0; i < 24; i++) {
+    const y = (a + b) / 2, c = Math.cos(y), s = Math.sin(y), L = ARM_LEN * Math.cos(pitchDown);
+    const tx = cue[0] + c * ARM_SIDE + s * L, tz = cue[2] - s * ARM_SIDE + c * L;
+    Math.hypot(tx - spindle.x, tz - spindle.z) > radius ? b = y : a = y;
+  }
+  return (a + b) / 2;
+}
+const ARM = {
+  rest: { x: rx, y: ry, z: rz, yaw: rad(S.armRest.r[1]), pitch: 0 },
+  cue:  { x: cue[0], y: cue[1], z: cue[2], yaw: yawFor(REC_R * .955), pitch: pitchDown },
+  endYaw: yawFor(REC_R * .46), upY: up[1],
+};
+const pose = { ...ARM.rest };
+function applyPose() { arm.position.set(pose.x, pose.y, pose.z); arm.rotation.set(pose.pitch, pose.yaw, 0); }
+applyPose();
+
+/* ───────────────────────── Records and sleeves ───────────────────────── */
+const vinylMat = map => new THREE.ShaderMaterial({
+  fog: true,
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, uR: { value: REC_R }, uLabel: { value: .348 }, uCrop: { value: .373 } },
+  vertexShader: /* glsl */`
+    uniform float uR; varying vec2 vP; varying vec3 vW; varying vec3 vC;
+    #include <fog_pars_vertex>
+    void main() {
+      vP = position.xz / uR;
+      vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vC = modelMatrix[3].xyz;
+      vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D map; uniform float uLabel, uCrop; varying vec2 vP; varying vec3 vW; varying vec3 vC;
+    #include <fog_pars_fragment>
+    void main() {
+      float r = length(vP), aa = fwidth(r);
+      if (r < .043) discard;
+      vec2 d = vW.xz - vC.xz;                                   // the sheen stays put while the record turns
+      float th = atan(d.y, d.x);
+      float f = r * 150.0, ring = sin(f * 6.2831853) * clamp(1.0 - fwidth(f) * 1.6, 0.0, 1.0);
+      float coarse = sin(r * 61.0 + sin(r * 17.0) * 2.0);
+      float gap = smoothstep(.0045, .0, abs(r - .545)) + smoothstep(.0045, .0, abs(r - .715)) + smoothstep(.0045, .0, abs(r - .86));
+      float sheen = pow(abs(cos(th - .91)), 9.0) + .5 * pow(abs(cos(th + .1)), 30.0);
+      float grooves = .7 + .2 * ring + .1 * coarse;
+      vec3 col = vec3(.0045, .0048, .006) + vec3(.50, .52, .58) * sheen * grooves * .42;
+      col = mix(col, vec3(.004) + vec3(.6) * sheen * .32, clamp(gap, 0.0, 1.0) * .7);
+      float smoothWax = max(smoothstep(.405, .39, r), smoothstep(.966, .978, r));
+      col = mix(col, vec3(.004) + vec3(.55) * sheen * .16, smoothWax);
+      vec3 lab = texture2D(map, vec2(vP.x, -vP.y) / (2.0 * uCrop) + .5).rgb;
+      col = mix(col, lab, smoothstep(uLabel + aa, uLabel - aa, r));
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`,
+});
+
+const recGeo = new THREE.CylinderGeometry(REC_R, REC_R, REC_H, 128, 1);
+const records = RECORDS.map((cfg, i) => {
+  const src = S.records[cfg.id], mesh = new THREE.Mesh(recGeo, vinylMat(recTex[i * 2]));
+  const home = new THREE.Vector3(...src.p), homeYaw = rad(src.r[1]);
+  mesh.position.copy(home); mesh.rotation.y = homeYaw; scene.add(mesh);
+  const coverMat = new THREE.MeshBasicMaterial({ map: recTex[i * 2 + 1] });
+  const cover = add(new THREE.BoxGeometry(500, 500, 5.81), [M.sleeve, M.sleeve, M.sleeve, M.sleeve, coverMat, M.sleeve], S.world[cfg.id === 'tokyo' ? 'coverTokyo' : 'coverRameses']);
+  const rec = { ...cfg, mesh, cover, home, homeYaw, slot: home.clone().add(new THREE.Vector3(0, 0, -268)), where: 'home', tweenId: 0 };
+  mesh.userData.rec = cover.userData.rec = rec;
+  return rec;
+});
+const byId = Object.fromEntries(records.map(r => [r.id, r]));
+
+{ const m = new THREE.Matrix4().fromArray(S.world.deckTop);
+  for (const x of [-1, 1]) for (const y of [-1, 1]) KEY.push(new THREE.Vector3(x * 332.5, y * 349.5, 9).applyMatrix4(m));
+  KEY.push(new THREE.Vector3(ARM.rest.x, 262, ARM.rest.z));
+  for (const r of records) {
+    for (let a = 0; a < 8; a++) KEY.push(r.home.clone().add(new THREE.Vector3(Math.cos(a * Math.PI / 4) * REC_R, 0, Math.sin(a * Math.PI / 4) * REC_R)));
+    for (const x of [-1, 1]) for (const y of [-1, 1]) KEY.push(new THREE.Vector3(x * 250, y * 250, 3).applyMatrix4(r.cover.matrix));
+  } }
+
+/* ───────────────────────── Frame loop (renders only when something moves) ───────────────────────── */
+const tweens = new Set();
+let raf = 0, last = 0, visible = true;
+function invalidate() { if (!raf && visible) raf = requestAnimationFrame(tick); }
+function tween(ms, fn, ease = easeInOut) {
+  return new Promise(done => { tweens.add({ t0: performance.now(), ms: Math.max(ms, 1), fn, ease, done }); invalidate(); });
+}
+function tick(now) {
+  raf = 0;
+  const dt = Math.min((now - (last || now)) / 1000, .05); last = now;
+  for (const t of tweens) {
+    const k = clamp((now - t.t0) / t.ms, 0, 1); t.fn(t.ease(k));
+    if (k >= 1) { tweens.delete(t); t.done(true); }
+  }
+  let busy = tweens.size > 0;
+  if (drag) busy = stepDrag(dt) || busy;
+  busy = stepDeck(dt) || busy;
+  renderer.render(scene, camera);
+  if (busy) invalidate(); else last = 0;
+}
+
+/* ───────────────────────── Sound ───────────────────────── */
+let ctx = null, master = null, voice = null, muted = false;
+function audioReady() {
+  try {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination); }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return true;
+  } catch { return false; }
+}
+function loadAudio(rec) {             // fetched on first touch of a record, not with the page
+  if (!rec.buffer && audioReady())
+    rec.buffer = fetch(rec.audio).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+  return rec.buffer || Promise.resolve(null);
+}
+function thump() {
+  if (!ctx) return;
+  const n = Math.floor(ctx.sampleRate * .09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = .22; s.buffer = b; s.connect(f).connect(g).connect(master); s.start();
+}
+function startVoice(rec, buffer) {
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buffer; g.gain.value = rec.gain; src.connect(g).connect(master);
+  const v = { src, g, t0: ctx.currentTime, dur: buffer.duration, live: true };
+  src.onended = () => { if (v.live && voice === v) { v.live = false; trackEnded(rec); } };
+  src.start(); return v;
+}
+function stopVoice() {                // platter-stop: pitch falls away rather than cutting dead
+  const v = voice; voice = null; if (!v || !v.live) return; v.live = false;
+  try { const t = ctx.currentTime;
+    v.src.playbackRate.setValueAtTime(1, t); v.src.playbackRate.linearRampToValueAtTime(.2, t + .28);
+    v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + .3); v.src.stop(t + .32);
+  } catch {}
+}
+soundBtn.addEventListener('click', () => {
+  muted = !muted; soundBtn.setAttribute('aria-pressed', muted); soundBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+  if (master) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, .03);
+});
+
+/* ───────────────────────── Deck logic ───────────────────────── */
+const OMEGA = LOOK.rpm / 60 * Math.PI * 2;
+let onPlatter = null, omega = 0, spinTarget = 0, armSeq = 0, tracking = null;
+
+let armMove = 0;
+function armTo(to, ms, ease = easeInOut) {             // one arm move at a time; a newer one takes over
+  const from = { ...pose }, id = ++armMove;
+  return tween(ms, k => { if (id !== armMove) return; for (const key in to) pose[key] = lerp(from[key], to[key], k); applyPose(); }, ease).then(() => id === armMove);
+}
+const wait = ms => tween(ms, () => {});
+const armOverRecord = () => pose.yaw < ARM.rest.yaw - .12;
+async function armHome(seq) {
+  if (Math.abs(pose.yaw - ARM.rest.yaw) > .002 || pose.pitch > .002) {
+    if (!await armTo({ y: ARM.upY, pitch: 0 }, 240, easeOut) || seq !== armSeq) return;
+    if (!await armTo({ yaw: ARM.rest.yaw, x: ARM.rest.x, z: ARM.rest.z }, 520) || seq !== armSeq) return;
+  }
+  await armTo({ y: ARM.rest.y }, 480);
+}
+async function play(rec) {
+  const seq = ++armSeq; tracking = null; spinTarget = OMEGA; say(`Now playing: ${rec.title}`); soundBtn.classList.add('on');
+  const buffer = loadAudio(rec);
+  if (!await armTo({ y: ARM.upY, pitch: 0 }, 700) || seq !== armSeq) return;
+  if (!await armTo({ yaw: ARM.cue.yaw, x: ARM.cue.x, z: ARM.cue.z }, 780) || seq !== armSeq) return;
+  if (!await armTo({ y: ARM.cue.y, pitch: ARM.cue.pitch }, 320) || seq !== armSeq) return;
+  const data = await buffer; if (seq !== armSeq) return;
+  if (data && ctx) { thump(); voice = startVoice(rec, data); tracking = { rec, voice }; }
+  else tracking = { rec, t0: performance.now(), dur: 43 };                    // silent run if sound is unavailable
+}
+function stop() { tracking = null; spinTarget = 0; stopVoice(); const seq = ++armSeq; return armHome(seq); }
+function trackEnded(rec) { if (onPlatter === rec) eject(rec); }
+
+function stepDeck(dt) {
+  omega += (spinTarget - omega) * (1 - Math.exp(-dt * (spinTarget ? 3.2 : 2.2)));
+  if (!spinTarget && omega < .02) omega = 0;
+  if (onPlatter && onPlatter.where === 'platter' && omega > .003) onPlatter.mesh.rotation.y -= omega * dt;
+  if (tracking) {
+    const p = tracking.voice ? (ctx.currentTime - tracking.voice.t0) / tracking.voice.dur : (performance.now() - tracking.t0) / 1000 / tracking.dur;
+    pose.yaw = lerp(ARM.cue.yaw, ARM.endYaw, clamp(p, 0, 1)); applyPose();
+    if (!tracking.voice && p >= 1) { const r = tracking.rec; tracking = null; trackEnded(r); }
+  }
+  return !!tracking || Math.abs(spinTarget - omega) > .003 || (omega > .003 && !!onPlatter);
+}
+
+function fly(rec, to, ms, { arc = 0, yaw = null, ease = easeInOut } = {}) {
+  const id = ++rec.tweenId, a = rec.mesh.position.clone(), y0 = rec.mesh.rotation.y;
+  let y1 = yaw; if (yaw !== null) { y1 = y0 + ((yaw - y0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; }
+  return tween(ms, k => {
+    if (id !== rec.tweenId) return;
+    rec.mesh.position.lerpVectors(a, to, k); rec.mesh.position.y += Math.sin(k * Math.PI) * arc;
+    if (yaw !== null) rec.mesh.rotation.y = lerp(y0, y1, k);
+  }, ease).then(() => id === rec.tweenId);
+}
+async function sendHome(rec) {
+  rec.where = 'air';
+  const far = rec.mesh.position.distanceTo(rec.slot);
+  if (!await fly(rec, rec.slot, clamp(far * .9, 260, 780), { arc: clamp(far * .22, 0, 170), yaw: rec.homeYaw })) return;
+  if (!await fly(rec, rec.home, 300, { ease: easeOut })) return;
+  rec.where = 'home';
+}
+async function eject(rec) {
+  const id = ++rec.tweenId, busy = armOverRecord();
+  if (onPlatter === rec) { onPlatter = null; stop(); say(''); }
+  rec.where = 'air';
+  if (busy) { await wait(520); if (id !== rec.tweenId) return; }                 // let the arm clear the record first
+  if (rec.mesh.position.y < REC_Y + 30) { if (!await fly(rec, rec.mesh.position.clone().setY(REC_Y + 70), 300, { ease: easeOut })) return; }
+  sendHome(rec);
+}
+async function place(rec, fromHome = false) {
+  const swap = onPlatter && onPlatter !== rec;
+  if (swap) eject(onPlatter);
+  onPlatter = rec; rec.where = 'air';
+  const hover = new THREE.Vector3(spindle.x, REC_Y + 46, spindle.z), seat = hover.clone().setY(REC_Y);
+  if (fromHome) {
+    if (!await fly(rec, rec.slot, 300, { ease: easeInOut })) return;
+    if (!await fly(rec, hover, 760, { arc: 150 })) return;
+  } else if (swap) {                                                             // hover while the other record gets out of the way
+    if (!await fly(rec, hover, 900, { ease: easeOut })) return;
+  }
+  if (!await fly(rec, seat, 260, { ease: easeOut })) return;
+  if (onPlatter !== rec) return;
+  rec.where = 'platter'; play(rec);
+}
+function toggle(rec) { audioReady(); loadAudio(rec); (onPlatter === rec) ? eject(rec) : place(rec, rec.where === 'home'); }
+function say(t) { statusEl.textContent = t; }
+
+/* ───────────────────────── Pointer ───────────────────────── */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+const targets = records.flatMap(r => [r.mesh, r.cover]);
+let drag = null;
+function aim(e) { const b = canvas.getBoundingClientRect(); ndc.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
+function pick(e) { aim(e); const h = ray.intersectObjects(targets, false)[0]; return h ? { rec: h.object.userData.rec, onDisc: h.object === h.object.userData.rec.mesh, point: h.point } : null; }
+function onPlane(y) { plane.constant = -y; return ray.ray.intersectPlane(plane, hitP); }
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button > 0 || drag) return;
+  const h = pick(e); if (!h) return;
+  audioReady(); loadAudio(h.rec);
+  drag = { id: e.pointerId, rec: h.rec, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, onDisc: h.onDisc, lift: 0, over: false,
+           y0: h.rec.mesh.position.y, off: new THREE.Vector3(), goal: h.rec.mesh.position.clone(), live: false, hold: 0 };
+  if (h.onDisc && onPlane(drag.y0)) drag.off.subVectors(h.rec.mesh.position, hitP).setY(0);
+  canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) { canvas.style.cursor = pick(e) ? 'grab' : ''; return; }
+  if (e.pointerId !== drag.id) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+    drag.moved = true;
+    if (drag.onDisc) { const r = drag.rec; drag.live = true; r.tweenId++; drag.y0 = r.mesh.position.y;
+      if (onPlatter === r) { drag.hold = armOverRecord() ? .42 : 0; onPlatter = null; stop(); say(''); } r.where = 'air'; }
+  }
+  if (drag.live) { drag.e = e; invalidate(); }
+});
+function stepDrag(dt) {
+  const d = drag; if (!d.live) return false;
+  if (d.hold > 0) d.hold -= dt; else d.lift = Math.min(1, d.lift + dt / .2);
+  const planeY = lerp(d.y0, HOVER_Y, easeOut(d.lift)), m = d.rec.mesh;
+  if (d.e) { aim(d.e); if (onPlane(planeY)) d.goal.copy(hitP).add(d.off); }
+  d.goal.y = planeY;
+  d.over = Math.hypot(d.goal.x - spindle.x, d.goal.z - spindle.z) < REC_R * .8;
+  const tx = d.over ? spindle.x : d.goal.x, tz = d.over ? spindle.z : d.goal.z, ty = d.hold > 0 ? d.y0 : d.over ? REC_Y + 46 : planeY, k = 1 - Math.exp(-dt * (d.over ? 12 : 26));
+  m.position.x += (tx - m.position.x) * k; m.position.z += (tz - m.position.z) * k; m.position.y += (ty - m.position.y) * (1 - Math.exp(-dt * 16));
+  return true;
+}
+function release(e, cancelled) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; canvas.style.cursor = ''; audioReady();
+  if (d.live) (d.over && !cancelled) ? place(d.rec) : sendHome(d.rec);
+  else if (!cancelled && !d.moved && performance.now() - d.t < 600) toggle(d.rec);
+}
+canvas.addEventListener('pointerup', e => release(e, false));
+canvas.addEventListener('pointercancel', e => release(e, true));
+canvas.addEventListener('touchstart', e => {                    // only block page scrolling when a record is under the finger
+  const t = e.changedTouches[0]; if (t && pick(t)) e.preventDefault();
+}, { passive: false });
+stage.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => toggle(byId[b.dataset.play])));
+
+/* ───────────────────────── Lifecycle ───────────────────────── */
+new ResizeObserver(frame).observe(stage);
+new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) invalidate(); }).observe(stage);
+document.addEventListener('visibilitychange', () => { last = 0; if (!document.hidden) invalidate(); });
+frame();
+renderer.render(scene, camera);
+stage.classList.add('ready');
+
+window.fslTurntable = {                                          // small hook for the host page
+  play: id => { const r = byId[id]; if (r && onPlatter !== r) toggle(r); },
+  stop: () => { if (onPlatter) eject(onPlatter); },
+  setMuted: m => { if (!!m !== muted) soundBtn.click(); },
+  _debug: { camera, frame, LOOK, scene, renderer, records, pose, M, spindle, get state() { return { onPlatter: onPlatter && onPlatter.id, tracking: !!tracking, voice: !!voice, ctx: ctx && ctx.state, omega: +omega.toFixed(2), where: records.map(r => r.where), yaw: +pose.yaw.toFixed(3), tweens: tweens.size, raf: !!raf }; } },
+};
+</script>
+</body>
+</html>
