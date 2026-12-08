@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planet Atmos — ExoGP Team Select</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-400.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-600.woff2) format('woff2')}
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/plex-400.woff2) format('woff2')}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/plex-600.woff2) format('woff2')}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05070c;overflow:hidden}
+body{position:relative}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;transform-origin:50% 50%;flex:none;background:#05070c;font-family:Inter,sans-serif}
+#glow{position:absolute;inset:0;transition:none}
+#grid{position:absolute;inset:-60px;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:60px 60px}
+#vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 40%,rgba(0,0,0,.75) 100%)}
+#car{position:absolute;inset:0;perspective:1800px;perspective-origin:50% 40%}
+.card{position:absolute;left:0;top:0;width:600px;height:745px;transform-style:preserve-3d;will-change:transform}
+.inner{position:absolute;left:0;top:0;width:1384px;height:1718px;transform:scale(.43353);transform-origin:0 0;overflow:hidden;border-radius:40px;isolation:isolate}
+.inner img,.inner canvas,.inner .ab{position:absolute;display:block}
+.st{background-repeat:repeat-y;background-size:100% auto}
+.scan{inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 2px,transparent 2px 7px);mix-blend-mode:overlay}
+.sweep{top:-20%;height:140%;width:420px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);transform:skewX(-24deg);mix-blend-mode:screen}
+.gb{backdrop-filter:blur(22px) saturate(1.15);-webkit-backdrop-filter:blur(22px) saturate(1.15);-webkit-mask-size:100% 100%;mask-size:100% 100%}
+.tx{color:#fff;font:400 27px/1.74 Inter,sans-serif;letter-spacing:.005em;white-space:pre-wrap}
+.tx .hd{display:block;font:600 22px/1.4 Plex,monospace;letter-spacing:.12em;margin-bottom:22px;text-transform:uppercase}
+.tx .cur{display:inline-block;width:.55em;height:1.05em;vertical-align:-.15em;margin-left:2px}
+.edge{inset:0;border-radius:40px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.14)}
+.dim{inset:0;background:#000;pointer-events:none}
+#hud{position:absolute;left:0;top:0;width:100%;font:600 15px/1 Plex,monospace;letter-spacing:.22em;color:rgba(255,255,255,.7);text-transform:uppercase}
+#hud .l{position:absolute;left:56px;top:44px}
+#hud .r{position:absolute;right:56px;top:44px;text-align:right}
+#hud .l b,#hud .r b{color:#fff;font-weight:600}
+#bar{position:absolute;left:0;top:846px;width:100%;height:200px}
+.chip{position:absolute;top:38px;width:146px;height:100px;border-radius:12px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:grid;place-items:center;cursor:pointer}
+.chip img{max-width:112px;max-height:64px;object-fit:contain;display:block}
+.chip span{position:absolute;top:110px;left:-10px;right:-10px;text-align:center;font:600 11px/1 Plex,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.55);white-space:nowrap}
+#sel{position:absolute;top:30px;width:162px;height:116px;pointer-events:none}
+#sel i{position:absolute;width:22px;height:22px;border-color:currentColor;border-style:solid}
+#bar .hint{position:absolute;top:0;left:0;width:100%;text-align:center;font:600 12px/1 Plex,monospace;letter-spacing:.3em;color:rgba(255,255,255,.45)}
+#hint{position:fixed;left:14px;bottom:10px;font:400 11px Plex,monospace;color:#556;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div><div id="grid"></div><div id="vign"></div>
+  <div id="car"></div>
+  <div id="hud"><div class="l">PLANET ATMOS <b>·</b> EXOGP <b>//</b> TEAM SELECT</div><div class="r"></div></div>
+  <div id="bar"><div class="hint">◀ &nbsp; SELECT TEAM &nbsp; ▶</div><div id="sel"><i style="left:0;top:0;border-width:3px 0 0 3px"></i><i style="right:0;top:0;border-width:3px 3px 0 0"></i><i style="left:0;bottom:0;border-width:0 0 3px 3px"></i><i style="right:0;bottom:0;border-width:0 3px 3px 0"></i></div></div>
+</div>
+<div id="hint">← → or click a team · space pause</div>
+<script>
+(()=>{
+const CARDS=[{"key":"arkitekt","name":"Arkitekt","body":"A fresh and disruptive player in the world of ExoGP, Arkitekt is an upstart modding shop with grand ambitions. Fronted by a budding collective of young Atmosian fabricators, they have shunned the traditional mining, gangland, and corporate affiliations of the more established racing teams. Arkitekt is a small, sophisticated garage and racing team with a focus on pushing the boundaries of any technology they can get their hands on. Powered by their pursuit of maximum speed and efficiency, this crew aims to permanently disrupt the racing landscape.","bg":"#0C1F98","accent":"#F1F234","text":[54.2,855.8,611.9,615.4],"L":{"bg":[{"type":"mark","r":[0.0,0.0,1384.0,1718.0],"src":"arkitekt-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1718.0],"per":525,"tile":"arkitekt-stripe.webp"}],"glass":{"r":[0.0,447.0,1384.0,1196.0],"src":"arkitekt-glass.webp"},"char":{"r":[761.0,234.0,616.0,1445.0],"src":"arkitekt-char.webp"},"label":{"r":[84.5,61.5,233.0,24.5],"src":"arkitekt-label.webp"},"logo":{"r":[50.0,196.0,592.0,303.0],"src":"arkitekt-logo.webp"}}},{"key":"chosen","name":"CHOSEN","body":"Led by legendary pilot, Pesh Chosen, Team Chosen is a racing force driven by the endless pursuit of glory. After a long-spanning pilot career, having gained such titles as The Tremor from Treimoor, The Birdman of Bright Market, and The Golden One, Pesh’s racing days are now behind him. Transitioning from pilot to mentor, and building a small but inspired team around him, Pesh aims to immortalize his unique brash racing style through future generations.","bg":"#006E5F","accent":"#F9D31A","text":[55.3,855.3,628.6,517.1],"L":{"bg":[{"type":"mark","r":[0.0,0.0,1384.0,1718.0],"src":"chosen-mark0.webp"},{"type":"stripes","r":[1229.0,0.0,155.0,1718.0],"per":525,"tile":"chosen-stripe.webp"}],"glass":{"r":[0.0,447.0,1384.0,1196.0],"src":"chosen-glass.webp"},"char":{"r":[437.0,486.0,945.0,1226.0],"src":"chosen-char.webp"},"label":{"r":[85.0,61.5,191.5,24.5],"src":"chosen-label.webp"},"logo":{"r":[50.5,218.0,575.0,200.0],"src":"chosen-logo.webp"}}},{"key":"falcon","name":"FALCON HI","body":"Founded on Pleasance Station by the brother/sister partnership of Bogdu and Mura Vasa, the Falcon Hi Energy Corporation quickly cemented itself as the energy drink of choice for Atmos and its surrounding star systems. The siblings continued to refine and redefine their secret formula until its liquid energy could produce powerful results in not just humanity, but plants, home power systems, and now, vehicles.","bg":"#FB8B06","accent":"#288694","text":[53.2,855.8,604.8,468.1],"L":{"bg":[{"type":"mark","r":[0.0,33.0,1384.0,1685.0],"src":"falcon-mark0.webp"},{"type":"stripes","r":[1233.0,0.0,151.0,1718.0],"per":525,"tile":"falcon-stripe.webp"}],"glass":{"r":[0.0,444.0,1384.0,1196.0],"src":"falcon-glass.webp"},"char":{"r":[538.0,118.0,768.0,1499.0],"src":"falcon-char.webp"},"label":{"r":[84.5,62.0,252.5,24.5],"src":"falcon-label.webp"},"logo":{"r":[75.0,138.5,621.5,253.5],"src":"falcon-logo.webp"}}},{"key":"flash","name":"FLASH RABBITS","body":"The glam gangs of Uptown have laid down their jewel-crusted hatchets and diamond-tipped rotator stilettos to create a new team dubbed: The Flash Rabbits. This once underworld enterprise has exploded on to the ExoGP scene with their signature loud style, violent tendencies, and unbridled attitude. Sparing no expense when it comes to their Exos, on both functional and aesthetic grounds, it’s easy to spot when a Flash Rabbit is in a race.","bg":"#F3585A","accent":"#43F6EB","text":[54.4,953.3,631.2,561.0],"L":{"bg":[{"type":"mark","r":[0.0,0.0,1384.0,1718.0],"src":"flash-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1718.0],"per":525,"tile":"flash-stripe.webp"}],"glass":{"r":[0.0,447.0,1384.0,1196.0],"src":"flash-glass.webp"},"char":{"r":[181.0,0.0,1182.0,1044.0],"src":"flash-char.webp"},"label":{"r":[84.5,61.5,385.5,24.5],"src":"flash-label.webp"},"logo":{"r":[42.0,151.5,748.5,143.0],"src":"flash-logo.webp"}}},{"key":"jotun","name":"JöTUN","body":"A galaxy-spanning pharmaceutical company driven by an unwavering commitment to the advancement of science. After dominating the early seasons of ExoGP, Team Jötun has solidified themselves as a top contender. Through implementing cutting-edge innovations into their suits and pilots alike, they aim to inspire a new era of science-backed dominance.","bg":"#00727C","accent":"#6CE5CE","text":[54.4,854.8,614.1,414.0],"L":{"bg":[{"type":"mark","r":[0.0,60.0,1384.0,1589.0],"src":"jotun-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1717.0],"per":525,"tile":"jotun-stripe.webp"}],"glass":{"r":[0.0,443.0,1384.0,1196.0],"src":"jotun-glass.webp"},"char":{"r":[539.0,246.0,623.0,1429.0],"src":"jotun-char.webp"},"label":{"r":[83.0,55.5,157.0,30.0],"src":"jotun-label.webp"},"logo":{"r":[87.0,155.0,366.0,366.0],"src":"jotun-logo.webp"}}},{"key":"ronokin","name":"RONOKIN","body":"Founded in honor of Atmos’ most undeniably brutal leader: Ronok Erikkson, the Ronokin are the official racing team of Emergent’s Huskarl security forces. Few racers can match their flight training and even fewer can contend with their deadly combat efficiency. Notorious for their savage tactics, as well as engaging in what some would deem underhanded strategies, competitors tend to give Ronokin pilots a wide berth and pray their sights fall on someone else.","bg":"#E3000E","accent":"#EDEEF2","text":[51.9,855.6,623.3,517.4],"L":{"bg":[{"type":"mark","r":[0.0,0.0,1384.0,1718.0],"src":"ronokin-mark0.webp"},{"type":"stripes","r":[1231.0,0.0,153.0,1718.0],"per":525,"tile":"ronokin-stripe.webp"}],"glass":{"r":[0.0,444.0,1384.0,1196.0],"src":"ronokin-glass.webp"},"char":{"r":[246.0,279.0,1138.0,1395.0],"src":"ronokin-char.webp"},"label":{"r":[82.0,62.0,205.5,24.5],"src":"ronokin-label.webp"},"logo":{"r":[73.0,164.0,649.0,154.0],"src":"ronokin-logo.webp"}}},{"key":"sacred","name":"SACRED WASTE","body":"Spawned from the ruins of Ochre City, little is known of the nomadic scavenger clans that roam Atmos’ hostile surface and clandestine cave systems. Fans of Exo racing since its inception, the scavengers soon founded their own team, dubbing it Sacred Waste after some tenet of their peculiar strain of religion. Rage and fury incarnate, their pilots race as madness fermented, bottled, shook up and released on the racetrack.","bg":"#0D0C0D","accent":"#BF1021","text":[54.5,854.6,524.9,610.3],"L":{"bg":[{"type":"mark","r":[0.0,0.0,1384.0,1717.0],"src":"sacred-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1717.0],"per":525,"tile":"sacred-stripe.webp"}],"glass":{"r":[0.0,443.0,1384.0,1196.0],"src":"sacred-glass.webp"},"char":{"r":[227.0,365.0,1157.0,1060.0],"src":"sacred-char.webp"},"label":{"r":[84.5,61.0,382.0,24.5],"src":"sacred-label.webp"},"logo":{"r":[44.0,184.5,615.5,297.0],"src":"sacred-logo.webp"}}},{"key":"uma","name":"UNITED MINERS OF ATMOS","body":"A fresh and disruptive player in the world of ExoGP, Arkitekt is an upstart modding shop with grand ambitions. Fronted by a budding collective of young Atmosian fabricators who have shunned the traditional mining, gangland or corporate affiliations of the more established racing teams, Arkitekt is a small, sophisticated garage and racing team with a focus on pushing the boundaries of any technology they can get their hands on. Powered by their pursuit of maximum speed and efficiency, this crew aims to permanently disrupt the racing landscape.","bg":"#071953","accent":"#E59200","text":[54.3,900.1,626.8,615.4],"L":{"bg":[{"type":"mark","r":[0.0,94.0,1384.0,1518.0],"src":"uma-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1718.0],"per":525,"tile":"uma-stripe.webp"}],"glass":{"r":[0.0,447.0,1384.0,1196.0],"src":"uma-glass.webp"},"char":{"r":[269.0,336.0,1115.0,1292.0],"src":"uma-char.webp"},"label":{"r":[84.5,62.0,635.0,24.5],"src":"uma-label.webp"},"logo":{"r":[68.0,128.0,496.5,489.0],"src":"uma-logo.webp"}}},{"key":"ursus","name":"URSUS","body":"Once a smuggling operation based out of the lowest levels of the Cuts, Team Ursus’ founders became favorites in the black market racing circuits that preceded the advent of ExoGP. Named after a long extinct terrestrial genus known for its vitality and keen senses, Ursus pilots still fly like they have a contingent of Huskarls hot on their tails, using their unparalleled pathfinding abilities, as well as acrobatics born out of the tight confines of the Cuts, to slip past their competitors and claim podiums like they once claimed contraband.","bg":"#DC0028","accent":"#FFB009","text":[54.5,855.8,626.5,610.0],"L":{"bg":[{"type":"mark","r":[39.0,0.0,1069.0,1718.0],"src":"ursus-mark0.webp"},{"type":"stripes","r":[1233.0,0.0,151.0,1718.0],"per":525,"tile":"ursus-stripe.webp"}],"glass":{"r":[0.0,444.0,1384.0,1196.0],"src":"ursus-glass.webp"},"char":{"r":[593.0,246.0,751.0,1434.0],"src":"ursus-char.webp"},"label":{"r":[84.5,62.0,158.5,24.5],"src":"ursus-label.webp"},"logo":{"r":[201.5,101.5,220.0,576.5],"src":"ursus-logo.webp"}}},{"key":"vulk","name":"VULKANSSON","body":"Rivaling only Emergent as best-in-class Exo fabricators, Team Vulkansson pioneers their own brand of bespoke Exo technology. Born from Heff Vulkansson&#39;s unparalleled genius, they craft custom marvels that fuse artistry, engineering, and an arcane understanding of physics to redefine the limits of the nascent sport.","bg":"#E7D000","accent":"#E0001E","text":[54.5,858.8,573.0,418.9],"L":{"bg":[{"type":"mark","r":[0.0,38.0,1384.0,1680.0],"src":"vulk-mark0.webp"},{"type":"stripes","r":[1234.0,0.0,150.0,1718.0],"per":525,"tile":"vulk-stripe.webp"}],"glass":{"r":[0.0,447.0,1384.0,1196.0],"src":"vulk-glass.webp"},"char":{"r":[672.0,230.0,512.0,1436.0],"src":"vulk-char.webp"},"label":{"r":[83.0,64.0,270.0,23.5],"src":"vulk-label.webp"},"logo":{"r":[77.5,145.5,578.0,269.5],"src":"vulk-logo.webp"}}}];   // assets live in img/, loaded nearest-first
+const N=CARDS.length, D=4.2, FLIP=.75;
+// ---------- helpers ----------
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+const eIO4=t=>t<.5?8*t*t*t*t:1-Math.pow(-2*t+2,4)/2;
+const eO3=t=>1-Math.pow(1-cl(t),3);
+const rnd=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
+const el=(t,c,p)=>{const e=document.createElement(t);if(c)e.className=c;if(p)p.appendChild(e);return e};
+const place=(e,r)=>{e.style.left=r[0]+'px';e.style.top=r[1]+'px';e.style.width=r[2]+'px';e.style.height=r[3]+'px'};
+const src=n=>'img/'+n;
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+
+// ---------- build the cards ----------
+const stage=document.getElementById('stage'), car=document.getElementById('car'), bar=document.getElementById('bar'), sel=document.getElementById('sel');
+const C=CARDS.map((c,i)=>{
+  const o={c}; o.card=el('div','card',car); o.inner=el('div','inner',o.card); o.inner.style.background=c.bg;
+  o.marks=[]; o.stripes=[];
+  c.L.bg.forEach((b,j)=>{
+    if(b.type==='stripes'){const s=el('div','ab st',o.inner);place(s,b.r);s.dataset.bg=`url(${src(b.tile)})`;o.stripes.push({e:s,b})}
+    else{const m=el('img','',o.inner);m.dataset.src=src(b.src);place(m,b.r);m.style.transformOrigin='50% 50%';o.marks.push({e:m,j})}
+  });
+  o.scan=el('div','ab scan',o.inner); o.sweep=el('div','ab sweep',o.inner);
+  const g=c.L.glass; o.gb=el('div','ab gb',o.inner); place(o.gb,g.r); o.gb.dataset.mask=`url(${src(g.src)})`;
+  o.glass=el('img','',o.inner); o.glass.dataset.src=src(g.src); place(o.glass,g.r);
+  // character on a canvas (so it can glitch)
+  const ch=c.L.char; o.cv=el('canvas','',o.inner); place(o.cv,ch.r); o.cx=o.cv.getContext('2d');
+  o.img=new Image(); o.imgSrc=src(ch.src); o.ready=false;
+  o.label=el('img','',o.inner); o.label.dataset.src=src(c.L.label.src); place(o.label,c.L.label.r);
+  o.logo=el('img','',o.inner); o.logo.dataset.src=src(c.L.logo.src); place(o.logo,c.L.logo.r);
+  // typed copy
+  const r=c.text; o.tx=el('div','ab tx',o.inner); o.tx.style.left=r[0]+'px'; o.tx.style.top=(r[1]-70)+'px'; o.tx.style.width=(r[2]+46)+'px';
+  o.hd=el('span','hd',o.tx); o.hd.style.color=c.accent; o.body=el('span','',o.tx); o.cur=el('span','cur',o.tx); o.cur.style.background=c.accent;
+  o.head=`> INCOMING FILE ${String(i+1).padStart(2,'0')}/${N} :: ${c.name}`;
+  el('div','ab edge',o.inner); o.dim=el('div','ab dim',o.inner);
+  // select-bar chip
+  o.chip=el('div','chip',bar); o.chip.style.left=(960+(i-(N-1)/2)*172-73)+'px';
+  const ci=el('img','',o.chip); ci.src=src(c.L.logo.src); ci.loading='lazy'; const cn=el('span','',o.chip); cn.textContent=c.name;
+  o.chip.onclick=()=>select(i);
+  o.cv.width=Math.round(ch.r[2]*.55); o.cv.height=Math.round(ch.r[3]*.55); o.drawn=-1;
+  return o;
+});
+// progressive loading: the card in focus and its neighbours first, the rest after
+function loadCard(o){ if(o.loading)return o.loading; o.inner.querySelectorAll('img[data-src]').forEach(m=>{m.decoding='async';m.src=m.dataset.src});
+  o.inner.querySelectorAll('[data-bg]').forEach(e=>e.style.backgroundImage=e.dataset.bg);
+  o.gb.style.webkitMaskImage=o.gb.style.maskImage=o.gb.dataset.mask;
+  return o.loading=new Promise(r=>{o.img.onload=()=>{o.ready=true;o.drawn=-1;r()};o.img.onerror=r;o.img.src=o.imgSrc}) }
+// RGB channel copies of each character for the glitch (built once the images decode)
+function channels(o){if(o.ch||!o.ready)return;const w=o.cv.width,h=o.cv.height;o.ch=['#ff0000','#00ff00','#0000ff'].map(col=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  g.drawImage(o.img,0,0,w,h);g.globalCompositeOperation='multiply';g.fillStyle=col;g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-in';g.drawImage(o.img,0,0,w,h);return c})}
+
+// glitch the character: g = intensity, a = visibility, seed changes every 1/24 s
+function drawChar(o,g,a,t){
+  const x=o.cx,w=o.cv.width,h=o.cv.height; x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation='source-over'; x.globalAlpha=1; x.clearRect(0,0,w,h);
+  if(a<=0)return;
+  if(g<.01){x.globalAlpha=a;x.drawImage(o.img,0,0,w,h);return}
+  const q=Math.floor(t*24), n=26, sh=h/n;
+  for(let s=0;s<n;s++){
+    const r1=rnd(s,q), on=r1<g*.8, off=on?(rnd(s+40,q)-.5)*w*.22*g:0;
+    if(rnd(s+90,q)<g*.18) continue;                       // dropped bands
+    const y=s*sh, split=(6+20*g)*(on?1.6:1);
+    x.globalCompositeOperation='lighter'; x.globalAlpha=a*(on?.95:1);
+    [[0,-split],[1,0],[2,split]].forEach(([k,dx])=>x.drawImage(o.ch[k],0,y,w,sh+1,off+dx*g,y,w,sh+1));
+  }
+  // scanline tear
+  if(g>.2){x.globalCompositeOperation='source-atop';x.globalAlpha=.25*g;x.fillStyle='#fff';for(let s=0;s<6;s++){const y=rnd(s,q+7)*h;x.fillRect(0,y,w,2+rnd(s,q)*6)}}
+}
+
+// ---------- timeline ----------
+let T=0, paused=false, jumpFrom=null, jumpAt=-1;
+const wrapD=d=>{d=((d%N)+N)%N;return d>N/2?d-N:d};
+function render(t){
+  const L=N*D; t=((t%L)+L)%L;
+  const k=Math.floor(t/D), lt=t-k*D;
+  if(jumpAt>=0&&k!==jumpAt){jumpFrom=null;jumpAt=-1}
+  const from=(jumpFrom!==null&&jumpAt===k)?jumpFrom:(k-1+N)%N;
+  const e=eIO4(cl(lt/FLIP)), step=wrapD(k-from), pos=from+step*e;
+  const cur=C[k].c;
+  document.getElementById('glow').style.background=`radial-gradient(ellipse 60% 55% at 50% 40%, ${hexA(cur.bg,.55)}, transparent 70%)`;
+  document.getElementById('grid').style.transform=`translate(${-(t*18)%60}px,${-(t*10)%60}px)`;
+  stage.querySelector('#hud .r').innerHTML=`TEAM <b>${String(k+1).padStart(2,'0')}</b> / ${N} &nbsp;·&nbsp; <b>${cur.name}</b>`;
+  C.forEach((o,i)=>{
+    const d=wrapD(i-pos), ad=Math.abs(d), sg=Math.sign(d);
+    const x=960+sg*(ad<1?ad*560:560+(ad-1)*330), sc=1-Math.min(ad,2)*.18, ry=-cl(d,-2,2)*30;
+    const vis=ad<2.6;
+    o.card.style.display=vis?'block':'none'; if(!vis)return;
+    o.card.style.transform=`translate3d(${x-300}px,52px,${-ad*140}px) rotateY(${ry}deg) scale(${sc})`;
+    o.card.style.zIndex=String(100-Math.round(ad*10));
+    o.dim.style.opacity=String(Math.min(.62,ad*.5));
+    o.card.style.opacity=String(cl(2.6-ad));
+    // background elements are always moving
+    o.marks.forEach(({e,j})=>{const ph=i*1.7+j*2.3;e.style.transform=`translate(${Math.sin(t*.35+ph)*26}px,${Math.cos(t*.27+ph)*18}px) rotate(${Math.sin(t*.19+ph)*2.2}deg) scale(${1+.03*Math.sin(t*.45+ph)})`});
+    o.stripes.forEach(({e,b})=>{e.style.backgroundPosition=`0 ${(t*70)%b.per}px`;e.style.backgroundSize=`100% ${b.per}px`});
+    o.scan.style.backgroundPosition=`0 ${(t*30)%7}px`;
+    const sw=((t*.32+i*.13)%1.4)/1.4; o.sweep.style.left=(lerp(-500,1700,sw))+'px';
+    // active card: glitch the character in, type the file
+    const active=i===k;
+    o.gb.style.display=active?'block':'none';   // frosted blur only on the card in focus (it is the expensive layer)
+    if(active){
+      const tin=lt-FLIP*.6;
+      const burst=(()=>{const b=Math.floor(t/1.6),f=t-b*1.6;return rnd(b,i)<.55&&f>.9&&f<1.02?.45:0})();
+      const g=Math.max(1-ss(.0,.75,tin),lt>1.4?burst:0), a=tin<0?0:(tin<.35?(rnd(Math.floor(t*30),i)<.6?1:.25):1);
+      if(o.ready){channels(o);drawChar(o,g,a,t)} o.drawn=-2;
+      const lg=1-ss(.05,.55,tin-.1), jx=lg>0?(rnd(Math.floor(t*24),i+3)-.5)*40*lg:0;
+      const fx=lg>.02?`drop-shadow(${6*lg}px 0 rgba(255,0,60,.8)) drop-shadow(${-6*lg}px 0 rgba(0,220,255,.8))`:'none';
+      o.logo.style.transform=`translateX(${jx}px)`; o.logo.style.filter=fx; o.logo.style.opacity=String(tin<0?0:(lg>.5&&rnd(Math.floor(t*30),i+5)<.3?.3:1));
+      o.label.style.opacity=o.logo.style.opacity; o.label.style.filter=fx;
+      // typing: header line, then the body like a terminal dump
+      const h0=FLIP+.25, h1=h0+.4, b0=h1+.1, b1=D-.45;
+      const hn=Math.floor(o.head.length*cl((lt-h0)/(h1-h0))), bn=Math.floor(o.c.body.length*cl((lt-b0)/(b1-b0)));
+      o.hd.textContent=o.head.slice(0,hn); o.body.textContent=o.c.body.slice(0,bn);
+      o.cur.style.visibility=(lt>h0&&(bn<o.c.body.length||Math.floor(t*2.5)%2===0))?'visible':'hidden';
+    }else{
+      if(o.drawn!==1&&o.ready){o.cx.clearRect(0,0,o.cv.width,o.cv.height);o.cx.drawImage(o.img,0,0,o.cv.width,o.cv.height);o.drawn=1}
+      o.logo.style.transform='none';o.logo.style.filter='none';o.logo.style.opacity='1';o.label.style.opacity='1';o.label.style.filter='none';
+      o.hd.textContent='';o.body.textContent='';o.cur.style.visibility='hidden';
+    }
+  });
+  // select bar
+  const hf=from, ht=k, he=lerp(hf,ht,e);
+  sel.style.left=(960+(he-(N-1)/2)*172-81)+'px'; sel.style.color=cur.accent;
+  C.forEach((o,i)=>{const on=i===k&&lt>FLIP*.5;o.chip.style.background=on?hexA(o.c.bg,.55):'rgba(255,255,255,.05)';o.chip.style.transform=`scale(${on?1.08:1})`;
+    o.chip.querySelector('span').style.color=on?'#fff':'rgba(255,255,255,.55)'});
+}
+function select(i){loadAll(i);const k=Math.floor((((T%(N*D))+N*D)%(N*D))/D); if(i===k)return; jumpFrom=k; jumpAt=i; T=Math.floor(T/(N*D))*N*D+i*D}
+window.__render=t=>render(t); window.__T=()=>T; window.__LOOP=N*D;
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit); fit();
+const capture=/capture/.test(location.search);
+const embedded=window.self!==window.top; if(embedded)document.getElementById('hint').style.display='none';
+const order=k=>[0,1,-1,2,-2,3,-3,4,-4,5].map(d=>C[((k+d)%N+N)%N]);
+async function loadAll(k){const o=order(k);await Promise.all(o.slice(0,5).map(loadCard));for(const c of o.slice(5))await loadCard(c)}
+let onScreen=true;
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{onScreen=es[0].isIntersecting},{threshold:.01}).observe(stage);
+document.fonts.ready.then(()=>{});
+if(capture){document.getElementById('hint').style.display='none';Promise.all(C.map(loadCard)).then(()=>document.fonts.ready).then(()=>{window.__ready=true})}
+else{loadAll(0);
+  let last=0;const tick=now=>{const dt=Math.min(.2,(now-(last||now))/1000);last=now;
+    if(!paused&&onScreen&&!document.hidden){T+=dt;render(T)} requestAnimationFrame(tick)};requestAnimationFrame(tick);}
+addEventListener('keydown',e=>{const k=Math.floor((((T%(N*D))+N*D)%(N*D))/D);
+  if(e.code==='Space'){paused=!paused;e.preventDefault()} if(e.code==='ArrowRight')select((k+1)%N); if(e.code==='ArrowLeft')select((k-1+N)%N)});
+})();
+</script>
+</body>
+</html>
