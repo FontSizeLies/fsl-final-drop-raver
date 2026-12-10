@@ -368,7 +368,7 @@ function split(el, text, keepSpaces){
 function lerp(a, b, t){ return a + (b - a) * t; }
 function stableW(el){
   var w = el.clientWidth;
-  if (EMB && screen && screen.width && w > screen.width + 1 && Math.min(screen.width, screen.height) < 900) w = screen.width - 2 * parseFloat(getComputedStyle(el.parentNode).paddingLeft || 0);
+  if (EMB && screen && screen.width && screen.width < 700 && w > screen.width + 1) w = screen.width - 2 * parseFloat(getComputedStyle(el.parentNode).paddingLeft || 0);
   return w;
 }
 var lastVW = 0;
