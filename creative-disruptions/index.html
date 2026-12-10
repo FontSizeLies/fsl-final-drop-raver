@@ -834,6 +834,8 @@ function renderItem(it){
   if (GF) wireTester();
   buildGrid(q("#ng"), next, false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitT);
+  if (GF && document.fonts && document.fonts.load) Promise.all([400, 700, 800, 900].map(function(w){ return document.fonts.load(w + ' 100px "FSL Giraffe"'); })).then(function(){ fitT(); setTimeout(fitT, 300); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", function(){ fitT(); });
   fitT();
   onWidthChange(fitT);
   startLoop();
@@ -909,6 +911,8 @@ function wireDownload(){
     reportHeight();
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDL);
+  if (document.fonts && document.fonts.load) document.fonts.load('800 100px "FSL Giraffe"').then(fitDL);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitDL);
   fitDL(); onWidthChange(fitDL);
   var WTS = [400, 700, 800, 900];
   loops.push(function(now){
