@@ -144,6 +144,14 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .item-next{padding:0 var(--g) calc(var(--g)*2)}
 .item-next .grid{margin-top:var(--gap)}
 
+/* ---------- embedded in a full-height frame ---------- */
+.emb .hero{min-height:clamp(560px,62vw,900px)}
+.emb .item-hero{min-height:clamp(420px,46vw,700px)}
+.emb .stage-frame{max-height:none}
+.emb .idx-head{position:static}
+#vp{position:absolute;left:0;top:0;width:1px;height:100%;pointer-events:none;visibility:hidden}
+#vp i{display:block;width:1px;height:50px}
+
 /* ---------- responsive ---------- */
 @media (max-width:1000px){
   .intro{grid-template-columns:1fr 1fr}
@@ -157,6 +165,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   body{font-size:14px}
   .hero-top p{display:none}
   .hero{min-height:78svh}
+  .emb .hero{min-height:520px}
   .hero-foot{flex-direction:column;align-items:flex-start}
   .hero-foot .count{justify-content:flex-start}
   .intro{grid-template-columns:1fr;padding:calc(var(--g)*2.2) var(--g)}
@@ -173,7 +182,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div id="wrap" style="position:relative"><main id="app"></main><div id="vp" aria-hidden="true"></div></div>
 
 <script>
 (function(){
@@ -242,6 +251,26 @@ var ITEMS = [
 var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 var FINE = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 var app = document.getElementById("app");
+
+// When the page sits inside a frame sized to its full content (the Wix embed), the frame never scrolls,
+// so the visible window is worked out from 50px strips watched by IntersectionObserver.
+var EMB = (function(){ try { return window.top !== window; } catch (e) { return true; } })();
+if (EMB) document.documentElement.classList.add("emb");
+var VP = { top:0, h:innerHeight }, strips = [], seen = new Map(), io = null;
+function vpBuild(){
+  if (!EMB || !window.IntersectionObserver) return;
+  var box = document.getElementById("vp"), need = Math.ceil(app.offsetHeight / 50) + 1;
+  if (!io) io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting) seen.set(e.target, e.intersectionRect); else seen.delete(e.target); });
+    var t = Infinity, b = -Infinity;
+    seen.forEach(function(r){ if (r.top < t) t = r.top; if (r.bottom > b) b = r.bottom; });
+    if (t === Infinity) { VP.h = 0; } else { VP.top = t; VP.h = b - t; }
+  }, { threshold:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1] });
+  while (strips.length < need) { var i = document.createElement("i"); box.appendChild(i); strips.push(i); io.observe(i); }
+}
+function viewH(){ return EMB ? VP.h : innerHeight; }
+function vtop(){ return EMB ? VP.top : scrollY; }
+function rect(el){ var r = el.getBoundingClientRect(), o = EMB ? VP.top : 0; return { top:r.top - o, bottom:r.bottom - o, height:r.height }; }
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function pad(n){ return (n < 10 ? "0" : "") + n; }
@@ -340,7 +369,7 @@ function startLoop(){
 // Report height to a host frame.
 var lastH = 0;
 function reportHeight(){
-  var h = Math.ceil(document.documentElement.scrollHeight);
+  var h = Math.ceil(app.getBoundingClientRect().height); vpBuild();
   if (Math.abs(h - lastH) > 2) { lastH = h; try { parent.postMessage({ fslEmbedHeight: h }, "*"); } catch (e) {} }
 }
 if (window.ResizeObserver) new ResizeObserver(reportHeight).observe(document.body);
@@ -431,7 +460,7 @@ function renderList(){
   // big glyph: cycles through the design space as you scroll past it
   var glyph = q("#glyph"), axes = q("#axes"), bigG = q("#bigG");
   loops.push(function(now){
-    var r = bigG.getBoundingClientRect(), vh = innerHeight;
+    var r = rect(bigG), vh = viewH();
     if (r.bottom < 0 || r.top > vh) return;
     var p = clamp(1 - (r.top + r.height/2) / (vh + r.height/2), 0, 1);
     var t = now / 1000;
@@ -447,10 +476,10 @@ function renderList(){
   var words = ["Blender","TouchDesigner","three.js","VQGAN+CLIP","Arduino","Figma","3D print","Pioneer CDJ-3000","Zwift","Web Audio"];
   var seq = words.map(function(w){ return esc(w) + "<i>✦</i>"; }).join("");
   track.innerHTML = "<span>" + seq + "</span><span>" + seq + "</span>";
-  var mx = 0, vel = 1, lastY = scrollY, half = 0;
+  var mx = 0, vel = 1, lastY = vtop(), half = 0;
   function mHalf(){ half = track.firstChild.getBoundingClientRect().width; }
   loops.push(function(){
-    var dy = scrollY - lastY; lastY = scrollY;
+    var dy = vtop() - lastY; lastY = vtop();
     var target = RM ? 0 : (1 + Math.min(Math.abs(dy) * 0.6, 18)) * (dy < 0 ? -1 : 1);
     vel = lerp(vel, target, 0.08);
     if (!half) mHalf();
@@ -492,7 +521,7 @@ function renderList(){
     });
   }
   loops.push(function(){
-    var r = ramp.getBoundingClientRect(), vh = innerHeight;
+    var r = rect(ramp), vh = viewH();
     if (r.bottom < 0 || r.top > vh) return;
     var p = clamp((vh - r.top) / (vh + r.height), 0, 1);
     for (var k = 0; k < RL.length; k++) {
@@ -531,8 +560,8 @@ function renderList(){
     var bgs = ["#ff5b14","#d2ff02","#ff7ad9","#9fd3ff"]; tester.style.background = bgs[(Math.random()*bgs.length)|0];
   });
   loops.push(function(now){
-    var r = tester.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) return;
+    var r = rect(tester);
+    if (r.bottom < 0 || r.top > viewH()) return;
     var t = now / 1000, amp = ctl.b.value / 100, W = +ctl.w.value, G = +ctl.g.value;
     for (var i = 0; i < SL.length; i++) {
       var ph = RM ? 0 : Math.sin(t * 2.2 - i * 0.6);
@@ -547,7 +576,7 @@ function renderList(){
   var oq = q("#oq");
   var OL = split(oq, "Got a weird idea?");
   var mo = new Morph(q(".outro"), OL, { rad:.18, w0:100, g0:780 });
-  loops.push(function(now){ var r = oq.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) mo.step(now); });
+  loops.push(function(now){ var r = rect(oq); if (r.bottom > 0 && r.top < viewH()) mo.step(now); });
 
   function layout(){ fitHero(); fitRamp(); mHalf(); mo.measure(); reportHeight(); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
@@ -694,7 +723,7 @@ function renderItem(it){
     mm.measure(); reportHeight();
   }
   ih.addEventListener("click", function(e){ if (e.target.closest("a")) return; mm.kick(); });
-  loops.push(function(now){ var r = ih.getBoundingClientRect(); if (r.bottom > 0) mm.step(now); });
+  loops.push(function(now){ var r = rect(ih); if (r.bottom > 0) mm.step(now); });
 
   var play = q("#play");
   if (play) play.addEventListener("click", function(){
