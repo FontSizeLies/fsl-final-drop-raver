@@ -144,6 +144,63 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .item-next{padding:0 var(--g) calc(var(--g)*2)}
 .item-next .grid{margin-top:var(--gap)}
 
+/* ---------- FSL Giraffe (served from giraffe/fonts) ---------- */
+@font-face{font-family:"FSL Giraffe";src:url("giraffe/fonts/FSLGiraffe-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"FSL Giraffe";src:url("giraffe/fonts/FSLGiraffe-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"FSL Giraffe";src:url("giraffe/fonts/FSLGiraffe-Spotted.woff2") format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"FSL Giraffe";src:url("giraffe/fonts/FSLGiraffe-Inverted.woff2") format("woff2");font-weight:900;font-display:swap}
+.gf{font-family:"FSL Giraffe",var(--disp)}
+.word.gf .wd span{font-family:"FSL Giraffe";font-variation-settings:normal;font-weight:var(--g8,700);letter-spacing:0}
+
+/* carousel */
+.car{background:var(--esp,#301a0d);color:var(--cream,#fbf0d9);padding:calc(var(--g)*1.2) var(--g) var(--g)}
+.car-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:calc(var(--g)*.6)}
+.car-count{font-family:var(--disp);font-variation-settings:"wdth" 130,"wght" 800;font-size:clamp(40px,6vw,96px);line-height:.85;font-variant-numeric:tabular-nums}
+.car-count small{font-size:.38em;opacity:.55;font-variation-settings:"wdth" 100,"wght" 500}
+.car-stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border-radius:4px;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.car-stage:active{cursor:grabbing}
+.car-track{display:flex;height:100%;transition:transform .7s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.car-track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.car-btn{position:absolute;top:50%;width:clamp(44px,5vw,72px);height:clamp(44px,5vw,72px);margin-top:calc(clamp(44px,5vw,72px)/-2);border-radius:50%;background:var(--cream,#fbf0d9);color:var(--esp,#301a0d);font:700 clamp(18px,2vw,28px)/1 var(--body);display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .2s,background .2s;z-index:2}
+.car-btn:hover{transform:scale(1.08);background:var(--ochre,#e9a23b)}
+.car-prev{left:clamp(10px,1.5vw,24px)} .car-next{right:clamp(10px,1.5vw,24px)}
+.car-cap{display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-size:13px}
+.car-cap b{font-weight:600}
+.car-bar{height:3px;background:rgba(251,240,217,.18);margin-top:10px;border-radius:3px;overflow:hidden}
+.car-bar i{display:block;height:100%;width:0;background:var(--ochre,#e9a23b)}
+.car-thumbs{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:14px}
+.car-thumbs button{aspect-ratio:16/9;border-radius:3px;overflow:hidden;opacity:.45;transition:opacity .2s,outline-color .2s;outline:2px solid transparent;outline-offset:2px}
+.car-thumbs button img{width:100%;height:100%;object-fit:cover;display:block}
+.car-thumbs button[aria-current="true"],.car-thumbs button:hover{opacity:1}
+.car-thumbs button[aria-current="true"]{outline-color:var(--ochre,#e9a23b)}
+
+/* big download */
+.dl{background:var(--tom,#ca4927);color:var(--cream,#fbf0d9);padding:calc(var(--g)*1.4) var(--g)}
+.dl-btn{display:block;text-decoration:none;background:var(--ochre,#e9a23b);color:var(--esp,#301a0d);border-radius:clamp(14px,2vw,28px);padding:clamp(22px,3.5vw,56px) clamp(20px,3vw,48px) clamp(18px,2.6vw,40px);box-shadow:0 10px 0 var(--esp,#301a0d);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+.dl-btn:hover{transform:translateY(-4px);box-shadow:0 14px 0 var(--esp,#301a0d)}
+.dl-btn:active{transform:translateY(6px);box-shadow:0 4px 0 var(--esp,#301a0d)}
+.dl-word{display:block;font-family:"FSL Giraffe";font-weight:800;font-size:clamp(46px,10.5vw,190px);line-height:.95;white-space:nowrap}
+.dl-word .wd span{display:inline-block;font-family:"FSL Giraffe";font-weight:var(--g8,800);transition:transform .2s}
+.dl-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:clamp(14px,2vw,26px);font:600 clamp(12px,1.1vw,15px)/1.3 var(--body)}
+.dl-meta span{display:inline-flex;align-items:center;gap:8px}
+.dl-meta span::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--esp,#301a0d)}
+.dl-arrow{position:absolute;right:clamp(18px,3vw,48px);top:clamp(18px,3vw,44px);width:clamp(44px,6vw,96px);height:clamp(44px,6vw,96px);border-radius:50%;background:var(--esp,#301a0d);color:var(--ochre,#e9a23b);display:grid;place-items:center;font:700 clamp(20px,3vw,44px)/1 var(--body);transition:transform .3s}
+.dl-btn:hover .dl-arrow{transform:translateY(6px)}
+.dl-note{margin-top:22px;font-size:13px;opacity:.85;max-width:70ch}
+
+/* giraffe tester */
+.gt{background:var(--cream,#fbf0d9);color:var(--esp,#301a0d);padding:calc(var(--g)*1.2) var(--g)}
+.gt-in{width:100%;font:500 16px/1 var(--body);padding:14px 16px;border:2px solid var(--esp,#301a0d);border-radius:999px;background:transparent;color:inherit;margin:14px 0 18px;outline:none}
+.gt-row{display:grid;grid-template-columns:110px 1fr;gap:16px;align-items:center;border-top:1.5px solid rgba(48,26,13,.2);padding:10px 0}
+.gt-row b{font:600 12px/1.2 var(--body);text-transform:uppercase;letter-spacing:.06em}
+.gt-row b small{display:block;font-weight:500;opacity:.6;text-transform:none;letter-spacing:0;margin-top:3px}
+.gt-row p{font-family:"FSL Giraffe";font-size:clamp(20px,6vw,96px);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
+@media (max-width:700px){
+  .car-thumbs{grid-template-columns:repeat(6,1fr)}
+  .car-thumbs button:nth-child(n+7){display:none}
+  .gt-row{grid-template-columns:1fr;gap:4px}
+}
+
 /* ---------- embedded in a full-height frame ---------- */
 .emb .hero{min-height:clamp(560px,62vw,900px)}
 .emb .item-hero{min-height:clamp(420px,46vw,700px)}
@@ -190,7 +247,7 @@ html.emb,html.emb body{overflow:hidden}
 "use strict";
 var SITE = "https://www.fontsizelies.com";
 var PAGES = "https://fontsizelies.github.io/fsl-final-drop-raver/";
-var MEDIA = function(id, w){ return "https://static.wixstatic.com/media/" + id + "/v1/fill/w_" + (w||900) + ",h_" + (w||900) + ",al_c,q_85,enc_auto/img.jpg"; };
+var MEDIA = function(id, w){ if (/\//.test(id)) return id; return "https://static.wixstatic.com/media/" + id + "/v1/fill/w_" + (w||900) + ",h_" + (w||900) + ",al_c,q_85,enc_auto/img.jpg"; };
 
 // Palette per tile: [background, ink, encapsulation colour, encapsulation shape radius]
 var PAL = [
@@ -204,7 +261,17 @@ var PAL = [
 ];
 
 // Items mirror the CMS collection "News" (Creative Disruptions). slug = the item page path.
+var GSHOTS = ["Hero","Four styles","EP poster","Track list","Glyphs","Kerning","Record sleeve","Gig posters","Merch","Tape and stickers","Anatomy"];
 var ITEMS = [
+  { slug:"giraffe-typeface", title:"Giraffe Typeface", tags:["Type","Free download"], font:"giraffe",
+    pal:["#e9a23b","#301a0d","#ca4927","0%"],
+    short:"A display typeface where every letter is its own giraffe. Four styles, free to download.",
+    lead:"Every letter is its own giraffe: heads up top, hooves on the baseline, one even line all the way through.",
+    copy:["FSL Giraffe started as hand lettering for the Toronto duo Giraffe and their EP Sticking Our Necks Out. It grew into a full alphabet, redrawn from a single base S so every neck, ear, hoof and spot sits on the same grid.","It comes in four styles you pick by weight: Regular, Bold, Spotted and Inverted, with 186 kerning pairs so the heads tuck in and nobody bumps. Capitals only; lowercase types as capitals."],
+    tools:"Figma, Python, fontTools", type:"Display typeface",
+    img:"giraffe/img/s01-t.jpg",
+    gallery: GSHOTS.map(function(c, i){ var n = (i < 9 ? "0" : "") + (i + 1); return { src:"giraffe/img/s" + n + ".jpg", thumb:"giraffe/img/s" + n + "-t.jpg", cap:c }; }),
+    download:{ href:"giraffe/FSL-Giraffe.zip", file:"FSL-Giraffe.zip", size:"206 KB", meta:["4 styles","TTF + WOFF2","26 capitals","186 kerning pairs","Free"] } },
   { slug:"hot-wheels-tempo-fader", title:"Hot Wheels Tempo Fader", tags:["Hardware","3D print","Sound"],
     short:"A die-cast R34 Skyline rides the tempo fader on a Pioneer CDJ-3000.",
     lead:"A 3D-printable mount that puts a Hot Wheels R34 Skyline on the tempo fader of a Pioneer CDJ-3000.",
@@ -241,12 +308,13 @@ var ITEMS = [
     lead:"Turn any logo into a 3D-printable paint roller.",
     copy:["Upload an SVG and the page builds a watertight STL sleeve for a standard roller frame, then shows the roller painting a wall with it."],
     tools:"three.js, 3D print", type:"Hardware prototype" },
-  { slug:"bead-shaker", title:"Bead Shaker", tags:["Pattern"],
-    short:"Details coming soon.",
-    lead:"Bead Shaker",
-    copy:["Details coming soon."],
-    tools:"", type:"",
-    img:"16f73c_7d748a4024494998aed9dea42b6bd95e~mv2.png" }
+  { slug:"bead-shaker", title:"Bead Shaker", tags:["Sound","Interactive"],
+    short:"Design the bead net for an agbê, the shaker of maracatu.",
+    lead:"A pattern designer for agbê bead nets.",
+    copy:["Lay out the colours of the beads that wrap an agbê, the gourd shaker played in maracatu de baque virado, and see the net come together before stringing it."],
+    tools:"v0, React", type:"Interactive tool",
+    img:"16f73c_7d748a4024494998aed9dea42b6bd95e~mv2.png",
+    live:"https://v0-agbe-bead-designer.vercel.app/" }
 ];
 
 var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -634,7 +702,7 @@ function buildGrid(grid, list, withBlurbs){
   grid.innerHTML = "";
   var four = innerWidth > 1000;
   list.forEach(function(it, n){
-    var idx = ITEMS.indexOf(it), pal = PAL[idx % PAL.length];
+    var idx = ITEMS.indexOf(it), pal = it.pal || PAL[idx % PAL.length];
     var a = document.createElement("a");
     a.className = "tile" + (it.live ? " has-live" : ""); a.href = itemUrl(it); a.target = "_top"; a.dataset.k = it.slug;
     a.style.setProperty("--c", pal[0]); a.style.setProperty("--ink-c", pal[1]);
@@ -708,7 +776,7 @@ function wireTile(a, it){
 
 // ---------------------------------------------------------------- item view
 function renderItem(it){
-  var idx = ITEMS.indexOf(it), pal = PAL[idx % PAL.length];
+  var idx = ITEMS.indexOf(it), pal = it.pal || PAL[idx % PAL.length];
   document.title = it.title + " — Creative Disruptions — Font Size Lies";
   var others = ITEMS.filter(function(x){ return x !== it; });
   var next = others.slice(idx % others.length).concat(others).slice(0, 4);
@@ -722,9 +790,12 @@ function renderItem(it){
       '<div><b>Type</b>' + esc(it.type || "Experiment") + '</div>' +
       '<div><b>Tools</b>' + esc(it.tools || "—") + '</div>' +
       '<div><b>Disciplines</b>' + esc((it.tags||[]).join(", ")) + '</div>' +
-      '<div><b>Status</b>' + (it.live ? "Playable in the browser" : "Documented") + '</div>' +
+      '<div><b>Status</b>' + (it.download ? "Free download" : it.live ? "Playable in the browser" : "Documented") + '</div>' +
     '</section>' +
-    ((it.live || it.img) ? '<section class="stage"><div class="stage-frame" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
+    (it.gallery ? galleryHTML(it) : '') +
+    (it.download ? downloadHTML(it) : '') +
+    (it.font === "giraffe" ? testerHTML() : '') +
+    ((!it.gallery && (it.live || it.img)) ? '<section class="stage"><div class="stage-frame" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
       (it.live ? '<div class="poster">' + (it.img ? '<img alt="" src="' + MEDIA(it.img, 1600) + '" style="position:absolute;inset:0;opacity:.35">' : '') + '<button class="btn" id="play" style="position:relative">Play ' + esc(it.title) + ' →</button></div>'
                : '<img alt="' + esc(it.title) + '" src="' + MEDIA(it.img, 1600) + '">') +
       '</div>' + (it.live ? '<div class="stage-bar"><span>Runs in your browser. Sound may play.</span><a href="' + esc(it.live) + '" target="_blank" rel="noopener">Open full screen ↗</a></div>' : '') + '</section>' : '') +
@@ -734,11 +805,13 @@ function renderItem(it){
   var ih = q("#ih"), iw = q("#iw");
   var lines = wrapTitle(it.title);
   var all = [];
-  lines.forEach(function(t){ var s = document.createElement("span"); s.className = "word"; iw.appendChild(s); all = all.concat(split(s, t)); });
-  var mm = new Morph(ih, all, { rad:.2 });
+  var GF = it.font === "giraffe";
+  lines.forEach(function(t){ var s = document.createElement("span"); s.className = "word" + (GF ? " gf" : ""); iw.appendChild(s); all = all.concat(split(s, t)); });
+  // Giraffe: the weight axis steps through the four styles (Regular, Bold, Spotted, Inverted) around the pointer
+  var mm = new Morph(ih, all, GF ? { rad:.18, g0:650, gr:260, wr:0 } : { rad:.2 });
   function fitT(){
     var W = stableW(iw);
-    all.forEach(function(s){ s.style.setProperty("--w", 100); s.style.setProperty("--g8", 760); });
+    all.forEach(function(s){ s.style.setProperty("--w", 100); s.style.setProperty("--g8", GF ? 700 : 760); });
     var sizes = Array.prototype.map.call(iw.children, function(el){ return fit(el, W * 0.985, 20, 420); });
     var m = Math.min.apply(null, sizes);
     Array.prototype.forEach.call(iw.children, function(el){ el.style.fontSize = m + "px"; });
@@ -756,11 +829,109 @@ function renderItem(it){
     sf.appendChild(f);
   });
 
+  if (it.gallery) wireGallery(it);
+  if (it.download) wireDownload();
+  if (GF) wireTester();
   buildGrid(q("#ng"), next, false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitT);
   fitT();
   onWidthChange(fitT);
   startLoop();
+}
+
+// ---------------------------------------------------------------- gallery, download, tester
+function galleryHTML(it){
+  var g = it.gallery;
+  return '<section class="car" aria-label="' + esc(it.title) + ' gallery" aria-roledescription="carousel">' +
+    '<div class="car-head"><span class="label" style="color:var(--ochre,#e9a23b)">In use</span><span class="car-count" id="cc">01<small> / ' + pad(g.length) + '</small></span></div>' +
+    '<div class="car-stage" id="cs" tabindex="0"><div class="car-track" id="ct">' +
+      g.map(function(x, i){ return '<img src="' + esc(x.src) + '" alt="' + esc(it.title + ': ' + x.cap) + '"' + (i > 1 ? ' loading="lazy"' : '') + ' draggable="false">'; }).join('') +
+    '</div><button class="car-btn car-prev" id="cp" aria-label="Previous">←</button><button class="car-btn car-next" id="cn" aria-label="Next">→</button></div>' +
+    '<div class="car-bar"><i id="cbar"></i></div>' +
+    '<div class="car-cap"><b id="ccap">' + esc(g[0].cap) + '</b><span>Drag, swipe or use the arrow keys</span></div>' +
+    '<div class="car-thumbs" id="cth">' + g.map(function(x, i){ return '<button aria-label="' + esc(x.cap) + '"' + (i === 0 ? ' aria-current="true"' : '') + '><img src="' + esc(x.thumb || x.src) + '" alt="" loading="lazy"></button>'; }).join('') + '</div>' +
+  '</section>';
+}
+function wireGallery(it){
+  var g = it.gallery, n = g.length, i = 0, track = q("#ct"), stage = q("#cs"), bar = q("#cbar");
+  var thumbs = Array.prototype.slice.call(document.querySelectorAll("#cth button"));
+  var DUR = 5500, t0 = performance.now(), paused = false, dragX = null, dx = 0;
+  function go(k, user){
+    i = (k + n) % n;
+    track.style.transition = ""; track.style.transform = "translateX(" + (-100 * i) + "%)";
+    q("#cc").innerHTML = pad(i + 1) + "<small> / " + pad(n) + "</small>";
+    q("#ccap").textContent = g[i].cap;
+    thumbs.forEach(function(b, j){ b.setAttribute("aria-current", j === i ? "true" : "false"); });
+    t0 = performance.now(); if (user) paused = true;
+  }
+  q("#cp").addEventListener("click", function(e){ e.stopPropagation(); go(i - 1, true); });
+  q("#cn").addEventListener("click", function(e){ e.stopPropagation(); go(i + 1, true); });
+  thumbs.forEach(function(b, j){ b.addEventListener("click", function(){ go(j, true); }); });
+  stage.addEventListener("keydown", function(e){ if (e.key === "ArrowLeft") go(i - 1, true); if (e.key === "ArrowRight") go(i + 1, true); });
+  stage.addEventListener("pointerenter", function(){ if (FINE) paused = true; });
+  stage.addEventListener("pointerleave", function(){ if (FINE) { paused = false; t0 = performance.now(); } });
+  stage.addEventListener("pointerdown", function(e){ if (e.target.closest(".car-btn")) return; dragX = e.clientX; dx = 0; track.style.transition = "none"; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener("pointermove", function(e){ if (dragX === null) return; dx = e.clientX - dragX; track.style.transform = "translateX(calc(" + (-100 * i) + "% + " + dx + "px))"; });
+  function end(){ if (dragX === null) return; dragX = null; var w = stage.clientWidth; if (Math.abs(dx) > w * 0.12) go(i + (dx < 0 ? 1 : -1), true); else go(i, false); }
+  stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+  loops.push(function(now){
+    var r = rect(stage); if (r.bottom < 0 || r.top > viewH()) { t0 = now; return; }
+    if (paused || RM) { bar.style.width = "0%"; return; }
+    var p = (now - t0) / DUR; bar.style.width = Math.min(100, p * 100) + "%";
+    if (p >= 1) go(i + 1, false);
+  });
+}
+function downloadHTML(it){
+  var d = it.download, url = new URL(d.href, location.href).href;
+  return '<section class="dl" aria-label="Download">' +
+    '<a class="dl-btn" id="dlb" href="' + esc(url) + '" download="' + esc(d.file) + '" target="_blank" rel="noopener">' +
+      '<span class="dl-word" id="dlw" aria-hidden="true"></span><span hidden>Download ' + esc(it.title) + '</span>' +
+      '<span class="dl-arrow" aria-hidden="true">↓</span>' +
+      '<span class="dl-meta"><span>' + esc(d.file) + ' · ' + esc(d.size) + '</span>' + d.meta.map(function(m){ return '<span>' + esc(m) + '</span>'; }).join('') + '</span>' +
+    '</a>' +
+    '<p class="dl-note">Free for personal and commercial work. Install the files in ttf/ on your computer, or use the WOFF2 files and CSS in web/ on a website. If you make something with it, we would love to see it: info@fontsizelies.com</p>' +
+  '</section>';
+}
+function wireDownload(){
+  var w = q("#dlw"), L = split(w, "Download the font"), btn = q("#dlb"), on = false, t0 = 0;
+  btn.addEventListener("pointerenter", function(){ on = true; t0 = performance.now(); });
+  btn.addEventListener("pointerleave", function(){ on = false; });
+  btn.addEventListener("focus", function(){ on = true; t0 = performance.now(); });
+  btn.addEventListener("blur", function(){ on = false; });
+  // Fit the lettering to the button, leaving room for the arrow; on narrow screens break onto two lines.
+  function fitDL(){
+    var cs = getComputedStyle(btn), arrow = q(".dl-arrow");
+    var avail = btn.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - arrow.offsetWidth - 16;
+    w.style.whiteSpace = "nowrap";
+    var px = fit(w, avail, 18, 220);
+    if (px < 70) { w.style.whiteSpace = "normal"; w.style.fontSize = Math.min(px * 1.9, 140) + "px"; w.style.paddingRight = (arrow.offsetWidth + 8) + "px"; }
+    else w.style.paddingRight = "";
+    reportHeight();
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDL);
+  fitDL(); onWidthChange(fitDL);
+  var WTS = [400, 700, 800, 900];
+  loops.push(function(now){
+    var r = rect(btn); if (r.bottom < 0 || r.top > viewH()) return;
+    var t = (now - t0) / 1000;
+    for (var k = 0; k < L.length; k++) {
+      var wv;
+      if (on && !RM) { wv = WTS[Math.floor(t * 8 + k * 0.6) % 4]; L[k].style.transform = "translateY(" + (Math.sin(t * 9 + k * .7) * 4).toFixed(1) + "px)"; }
+      else { wv = RM ? 800 : WTS[(Math.floor(now / 1400) + k) % 4 === 0 ? 3 : 2]; L[k].style.transform = ""; }
+      L[k].style.setProperty("--g8", wv);
+    }
+  });
+}
+function testerHTML(){
+  var rows = [["Regular", 400, "the 8.66 line"], ["Bold", 700, "the 15 line"], ["Spotted", 800, "bold + spots"], ["Inverted", 900, "filled, lines knocked out"]];
+  return '<section class="gt" aria-label="Type tester"><span class="label">Try it</span>' +
+    '<input class="gt-in" id="gti" value="Sticking our necks out" maxlength="40" aria-label="Type to preview the font">' +
+    rows.map(function(r){ return '<div class="gt-row"><b>' + r[0] + '<small>' + r[1] + ' · ' + r[2] + '</small></b><p style="font-weight:' + r[1] + '" class="gtp">Sticking our necks out</p></div>'; }).join('') +
+  '</section>';
+}
+function wireTester(){
+  var inp = q("#gti"), ps = document.querySelectorAll(".gtp");
+  inp.addEventListener("input", function(){ var v = inp.value || " "; ps.forEach(function(p){ p.textContent = v; }); });
 }
 
 // One line for short titles, two balanced lines for long ones.
