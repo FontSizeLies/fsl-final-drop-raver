@@ -298,6 +298,21 @@ function split(el, text, keepSpaces){
   return out;
 }
 function lerp(a, b, t){ return a + (b - a) * t; }
+function stableW(el){
+  var w = el.clientWidth;
+  if (EMB && screen && screen.width && w > screen.width + 1 && Math.min(screen.width, screen.height) < 900) w = screen.width - 2 * parseFloat(getComputedStyle(el.parentNode).paddingLeft || 0);
+  return w;
+}
+var lastVW = 0;
+function onWidthChange(fn){
+  lastVW = document.documentElement.clientWidth;
+  var rt;
+  window.addEventListener("resize", function(){
+    var w = document.documentElement.clientWidth;
+    if (Math.abs(w - lastVW) < 2) return;
+    lastVW = w; clearTimeout(rt); rt = setTimeout(fn, 150);
+  });
+}
 function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
 function q(sel, root){ return (root || document).querySelector(sel); }
 
@@ -351,11 +366,17 @@ function Morph(container, letters, opt){
 }
 
 // Fit a line of text to a width at its resting axes.
+// Measures a copy inside a zero-size clipped box, so the page never gets wider while measuring
+// (iOS Safari widens an iframe to fit wide content, which would fire resize and loop).
 function fit(el, width, minPx, maxPx){
-  el.style.fontSize = "100px";
-  el.style.width = "max-content";
-  var w = el.getBoundingClientRect().width || 1;
-  el.style.width = "";
+  var box = document.createElement("div");
+  box.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none";
+  var c = el.cloneNode(true);
+  c.removeAttribute("id");
+  c.style.cssText += ";position:absolute;left:0;top:0;width:max-content;white-space:nowrap;font-size:100px";
+  box.appendChild(c); el.parentNode.appendChild(box);
+  var w = c.getBoundingClientRect().width || 1;
+  box.remove();
   var px = clamp(100 * width / w, minPx || 10, maxPx || 2000);
   el.style.fontSize = px.toFixed(2) + "px";
   return px;
@@ -433,7 +454,7 @@ function renderList(){
   var L1 = split(w1, "Creative"), L2 = split(w2, "Disruptions");
   var m1 = new Morph(hero, L1, { rad:.2 }), m2 = new Morph(hero, L2, { rad:.2 });
   function fitHero(){
-    var W = q(".hero-words").clientWidth;
+    var W = stableW(q(".hero-words"));
     L1.concat(L2).forEach(function(s){ s.style.setProperty("--w", 100); s.style.setProperty("--g8", 760); });
     fit(w1, W * 0.985); fit(w2, W * 0.985);
     m1.measure(); m2.measure();
@@ -582,7 +603,7 @@ function renderList(){
   function layout(){ fitHero(); fitRamp(); mHalf(); mo.measure(); reportHeight(); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   layout();
-  var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(layout, 120); });
+  onWidthChange(layout);
   startLoop();
 }
 
@@ -716,7 +737,7 @@ function renderItem(it){
   lines.forEach(function(t){ var s = document.createElement("span"); s.className = "word"; iw.appendChild(s); all = all.concat(split(s, t)); });
   var mm = new Morph(ih, all, { rad:.2 });
   function fitT(){
-    var W = iw.clientWidth;
+    var W = stableW(iw);
     all.forEach(function(s){ s.style.setProperty("--w", 100); s.style.setProperty("--g8", 760); });
     var sizes = Array.prototype.map.call(iw.children, function(el){ return fit(el, W * 0.985, 20, 420); });
     var m = Math.min.apply(null, sizes);
@@ -738,7 +759,7 @@ function renderItem(it){
   buildGrid(q("#ng"), next, false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitT);
   fitT();
-  var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(fitT, 120); });
+  onWidthChange(fitT);
   startLoop();
 }
 
