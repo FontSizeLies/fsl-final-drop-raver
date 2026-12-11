@@ -12,9 +12,10 @@
    PICTURE: the live plate, full width, glowing chartreuse grain on ink violet
    COLOUR/TYPE: ink #0a001d, acid #d2ff02, chrome-white accents; Anton display + Share Tech Mono labels, as on the posters
    LAYOUT: plate on top and dominant, one transport bar, controls folded away beneath */
-:root{--bg:#111112;--plate:#171719;--sand:#d2ff02;--ink:#ececee;--dim:#8f8f96;--line:#d2ff022e;--card:#1a1a1d}
+:root{--bg:#000;--plate:#000;--sand:#d2ff02;--ink:#ececee;--dim:#8f8f96;--line:#d2ff022e;--card:#1a1a1d}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#232326 0%,var(--bg) 60%);background-color:var(--bg);color:var(--ink);font:15px/1.5 "Share Tech Mono",ui-monospace,monospace;overflow-x:clip;min-height:100vh}
+html{background:#000}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.5 "Share Tech Mono",ui-monospace,monospace;overflow-x:clip;min-height:100vh}
 .wrap{width:min(100%,calc(80vh * 1.5 + 32px));margin:0 auto;padding:16px max(2vw,12px) 28px}
 .stage{position:relative;aspect-ratio:3/2;width:100%;background:var(--plate);overflow:hidden;box-shadow:0 0 0 1px #d2ff0222,0 30px 80px -30px #d2ff0230}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 0 6px #d2ff0255)}
@@ -258,7 +259,7 @@ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl
 [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
 gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,tex8);
 const U={};['res','grid','tx','seed','lo','soft','speck','inv','frame','shape','half_','cA','cB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
-gl.uniform3f(U.cA,23/255,23/255,25/255);gl.uniform3f(U.cB,210/255,1,2/255);gl.uniform2f(U.grid,GW,GH);gl.uniform2f(U.tx,1/GW,1/GH);
+gl.uniform3f(U.cA,0,0,0);gl.uniform3f(U.cB,210/255,1,2/255);gl.uniform2f(U.grid,GW,GH);gl.uniform2f(U.tx,1/GW,1/GH);
 function resize(){const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);gl.viewport(0,0,cv.width,cv.height);}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 
@@ -390,11 +391,11 @@ $('chordBtn').onclick=toggleChord;$('chordPlay').onclick=toggleChord;
 $('chordK').addEventListener('input',()=>{C_.k=+$('chordK').value;$('chordKO').textContent=C_.k;chordDone=false;toneInfo();});
 $('chordGap').addEventListener('input',()=>{C_.gap=$('chordGap').value/1000;$('chordGapO').textContent=$('chordGap').value+' ms';toneInfo();});
 $('chordShow').onclick=()=>applyChord(false);
-/* attract loop: the mark builds from its tones, then presets cycle until someone touches the page */
-const SEQ=['L',5,3,0,'L',6,2,4,'L',1,7,8];let attract=true,atStep=0,atT=0;
+/* attract loop: the plate shifts from tone to tone (a new preset every third tone) until someone touches the page */
+const SEQ=[0,5,1,6,2];let attract=true,atStep=0,atT=0;
 function stopAttract(){if(!attract)return;attract=false;$('tag').textContent='✦ Live';}
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('summary'))return;stopAttract();},true));
-function attractTick(dt){if(!attract||!TONES.length)return;atT+=dt;const dur=SEQ[atStep]==='L'?C_.k*C_.gap+4:5.5;if(atT<dur)return;atT=0;atStep=(atStep+1)%SEQ.length;const s=SEQ[atStep];if(s==='L')applyChord(false);else applyPreset(s);}
+function attractTick(dt){if(!attract)return;atT+=dt;if(atT<3.2)return;atT=0;atStep++;if(atStep%3===0)applyPreset(SEQ[(atStep/3)%SEQ.length]);else setMode(modeIdx+1,true);}
 addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;
   if(e.key==='ArrowRight'){setMode(modeIdx+1,true);e.preventDefault();}else if(e.key==='ArrowLeft'){setMode(modeIdx-1,true);e.preventDefault();}
   else if(e.key===' '){e.preventDefault();$('toneBtn').click();}
@@ -403,7 +404,7 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;
   else if(e.key==='f'||e.key==='F'){S.frame=!S.frame;$('frame').checked=S.frame;}
   else if(e.key==='c'||e.key==='C')toggleChord();});
 setPlate('sq');blend=1;fC=new Float32Array(fB);fA=fB;grads();kick=0;
-buildLogo(()=>{scatter();applyChord(false);});
+buildLogo(()=>{});scatter();applyPreset(SEQ[0]);
 
 /* ---------- loop ---------- */
 let last=performance.now(),frameN=0;

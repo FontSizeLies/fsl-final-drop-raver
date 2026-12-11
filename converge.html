@@ -69,7 +69,7 @@ const MODES=[{t:'sq',n:4,m:1,s:1},{t:'ci',n:3,k:13.015,r:3},{t:'sym',N:3,K:14},{
 MODES.forEach(m=>{m.f=m.t==='sq'?70*Math.hypot(m.n,m.m):m.t==='ci'?20*m.k:17*m.K;
   m.label=m.t==='sq'?`N ${m.n} · M ${m.m} ${m.s<0?'−':'+'}`:m.t==='ci'?`N ${m.n} · RING ${m.r}`:`${m.N*2}-FOLD · K ${m.K}`});
 function modeU(m,x,y){if(m.t==='sq'){const X=(x+1)*.5*Math.PI,Y=(y+1)*.5*Math.PI;return Math.cos(m.n*X)*Math.cos(m.m*Y)+m.s*Math.cos(m.m*X)*Math.cos(m.n*Y)}
-  if(m.t==='ci')return BES(m.n,m.k*Math.min(1,Math.hypot(x,y)))*Math.cos(m.n*Math.atan2(y,x));
+  if(m.t==='ci')return (m.bes?m.bes(Math.hypot(x,y)):BES(m.n,m.k*Math.min(1,Math.hypot(x,y))))*Math.cos(m.n*Math.atan2(y,x));
   let u=0;for(let k=0;k<m.N;k++){const a=Math.PI*k/m.N;u+=Math.cos(m.K*(x*Math.cos(a)+y*Math.sin(a)))}return u/m.N}
 
 // ---------- sample every lockup and mode into sand targets ----------
@@ -79,21 +79,26 @@ function sampleCells(cells,wts){const X=new Float32Array(N),Y=new Float32Array(N
   for(let i=0;i<N;i++){let j;if(cdf){const r=rand();let lo=0,hi=n-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]<r)lo=mid+1;else hi=mid}j=lo}else j=(rand()*n)|0;
     X[i]=(cells[2*j]+rand())/SC;Y[i]=(cells[2*j+1]+rand())/SC}
   // order every set along one Hilbert curve so particle i keeps its neighbourhood from shape to shape (the sand flows, not teleports)
-  const key=new Float64Array(N),ix=new Uint32Array(N);for(let i=0;i<N;i++){key[i]=hil(X[i]*SC*1.896,Y[i]*SC*1.896)+i/N;ix[i]=i}
-  ix.sort((a,b)=>key[a]-key[b]);const X2=new Float32Array(N),Y2=new Float32Array(N);for(let i=0;i<N;i++){X2[i]=X[ix[i]];Y2[i]=Y[ix[i]]}
+  const key=new Float64Array(N);for(let i=0;i<N;i++)key[i]=hil(X[i]*SC*1.896,Y[i]*SC*1.896)*N+i;
+  key.sort();const X2=new Float32Array(N),Y2=new Float32Array(N);for(let i=0;i<N;i++){const j=key[i]%N;X2[i]=X[j];Y2[i]=Y[j]}
   return {X:X2,Y:Y2,A:n}}
 function hil(x,y){const n=1024;x=Math.max(0,Math.min(n-1,x|0));y=Math.max(0,Math.min(n-1,y|0));let d=0;
   for(let s=n>>1;s>0;s>>=1){const rx=(x&s)>0?1:0,ry=(y&s)>0?1:0;d+=s*s*((3*rx)^ry);if(!ry){if(rx){x=s-1-x;y=s-1-y}const t=x;x=y;y=t}}return d}
 const MC=document.createElement('canvas');MC.width=MC.height=GW;const mx=MC.getContext('2d',{willReadFrequently:true});
-const TG=STATES.map(s=>{mx.setTransform(1,0,0,1,0,0);mx.clearRect(0,0,GW,GW);mx.setTransform(SC,0,0,SC,0,0);mx.fillStyle='#fff';s.draw(mx);
-  const d=mx.getImageData(0,0,GW,GW).data,cells=[];for(let j=0;j<GW;j++)for(let i=0;i<GW;i++)if(d[(j*GW+i)*4+3]>110)cells.push(i,j);return sampleCells(cells)});
+const mkTG=s=>{mx.setTransform(1,0,0,1,0,0);mx.clearRect(0,0,GW,GW);mx.setTransform(SC,0,0,SC,0,0);mx.fillStyle='#fff';s.draw(mx);
+  const d=mx.getImageData(0,0,GW,GW).data,cells=[];for(let j=0;j<GW;j++)for(let i=0;i<GW;i++)if(d[(j*GW+i)*4+3]>110)cells.push(i,j);return sampleCells(cells)};
 const R=420;
-const CH=MODES.map(m=>{const cx=540*SC,cy=CY*SC,r=R*SC,us=[],cs=[];
-  const e=.5/r; // distance to the nodal line ≈ |u| / |∇u|, so every mode draws lines of even weight
-  for(let j=Math.floor(cy-r);j<cy+r;j++)for(let i=Math.floor(cx-r);i<cx+r;i++){const x=(i+.5-cx)/r,y=(j+.5-cy)/r;if(m.t!=='sq'&&x*x+y*y>1)continue;
-    const u=modeU(m,x,y),gx=(modeU(m,x+e,y)-modeU(m,x-e,y))/(2*e),gy=(modeU(m,x,y+e)-modeU(m,x,y-e))/(2*e);us.push(Math.abs(u)/(Math.hypot(gx,gy)+1e-4));cs.push(i,j)}
+const mkCH=m=>{const cx=540*SC,cy=CY*SC,r=R*SC,i0=Math.floor(cx-r)-1,j0=Math.floor(cy-r)-1,G=Math.ceil(2*r)+3,U=new Float32Array(G*G),us=[],cs=[];
+  if(m.t==='ci'){const NB=2048,lut=new Float32Array(NB+2);for(let q=0;q<=NB+1;q++)lut[q]=BES(m.n,m.k*q/NB);m.bes=x=>{const f=Math.min(1,x)*NB,q=f|0,a=f-q;return lut[q]+(lut[q+1]-lut[q])*a}}
+  // one field evaluation per cell; the gradient comes from the neighbours, so every mode draws lines of even weight (|u| / |∇u|)
+  for(let b=0;b<G;b++)for(let a=0;a<G;a++)U[b*G+a]=modeU(m,(i0+a+.5-cx)/r,(j0+b+.5-cy)/r);
+  for(let b=1;b<G-1;b++)for(let a=1;a<G-1;a++){const i=i0+a,j=j0+b,x=(i+.5-cx)/r,y=(j+.5-cy)/r;if(x<-1||x>1||y<-1||y>1)continue;if(m.t!=='sq'&&x*x+y*y>1)continue;
+    const o=b*G+a,gx=(U[o+1]-U[o-1])*r/2,gy=(U[o+G]-U[o-G])*r/2;us.push(Math.abs(U[o])/(Math.hypot(gx,gy)+1e-4));cs.push(i,j)}
   const so=Float32Array.from(us).sort(),eps=so[Math.floor(so.length*.075)];
-  const cells=[],w=[];us.forEach((u,i)=>{if(u<eps){cells.push(cs[2*i],cs[2*i+1]);w.push(1-.7*u/eps)}});return sampleCells(cells,w)});
+  const cells=[],w=[];us.forEach((u,i)=>{if(u<eps){cells.push(cs[2*i],cs[2*i+1]);w.push(1-.7*u/eps)}});return sampleCells(cells,w)};
+const TGc=[],CHc=[],tg=k=>TGc[k]||(TGc[k]=mkTG(STATES[k])),ch=k=>CHc[k]||(CHc[k]=mkCH(MODES[k]));
+let warm=null;
+function warmUp(){if(!warm){warm=[];for(let k=0;k<STATES.length;k++)warm.push(()=>tg(k),()=>ch(k))}const f=warm.shift();if(!f)return;f();setTimeout(warmUp,30)}
 const RJ=new Float32Array(N*2);for(let i=0;i<RJ.length;i++)RJ[i]=rand()-.5;
 const DL=new Float32Array(N);for(let i=0;i<N;i++)DL[i]=rand();
 const GAIN=a=>118/(N/a);
@@ -105,7 +110,7 @@ const BPM=120,BEAT=60/BPM,HOLD=2*BEAT,TR=2*BEAT,SEG=HOLD+TR,L=STATES.length,LOOP
 const dens=new Uint16Array(GW*GW),tex8=new Uint8Array(GW*GW);
 let lastGain=1;
 function pour(k,p,lt,t){
-  dens.fill(0);const A=TG[k],B=TG[(k+1)%L],C=CH[k];let gain;
+  dens.fill(0);const A=tg(k);let gain,B,C;if(p>0){B=tg((k+1)%L);C=ch(k)}
   const kick=Math.exp(-((t%BEAT))/.11),fo=(Math.floor(t*30)*7919)%N;
   if(p===0){ // hold: sand sits on the lockup and shivers on every kick
     const imp=Math.exp(-lt/.09),amp=.6+kick*1.6+imp*9;gain=GAIN(A.A);
@@ -247,7 +252,7 @@ function tick(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;
   schedule();render(T);requestAnimationFrame(tick)}
 size();
 hint.textContent='click for sound · click a node to jump · space pause';
-if(capture){hint.style.display='none';window.__ready=true}else requestAnimationFrame(tick);
+if(capture){hint.style.display='none';window.__ready=true}else{requestAnimationFrame(tick);setTimeout(warmUp,60)}
 const jump=k=>{T=((k%L)+L)%L*SEG;if(soundOn)playFrom(T)};
 function togglePause(){paused=!paused;if(actx&&soundOn){paused?actx.suspend():actx.resume()}}
 uc.addEventListener('click',e=>{const r=uc.getBoundingClientRect(),q=Math.min(r.width,r.height),x=(e.clientX-r.left-(r.width-q)/2)/q*D,y=(e.clientY-r.top-(r.height-q)/2)/q*D;
