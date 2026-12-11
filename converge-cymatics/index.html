@@ -17,7 +17,7 @@
 html{background:#000}
 body{margin:0;background:#000;color:var(--ink);font:15px/1.5 "Share Tech Mono",ui-monospace,monospace;overflow-x:clip;min-height:100vh}
 .wrap{width:min(100%,calc(80vh * 1.5 + 32px));margin:0 auto;padding:16px max(2vw,12px) 28px}
-.stage{position:relative;aspect-ratio:3/2;width:100%;background:var(--plate);overflow:hidden;box-shadow:0 0 0 1px #d2ff0222,0 30px 80px -30px #d2ff0230}
+.stage{position:relative;width:100vw;margin-left:calc(50% - 50vw);height:calc((min(100vw,80vh * 1.5 + 32px) - 2 * max(2vw,12px)) * 2 / 3);background:var(--plate);overflow:hidden;box-shadow:0 0 0 1px #d2ff0222,0 30px 80px -30px #d2ff0230}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 0 6px #d2ff0255)}
 .hud{position:absolute;left:16px;bottom:12px;display:flex;gap:14px;align-items:flex-end;pointer-events:none;text-shadow:0 0 8px #000}
 .hud b{display:block;font:400 clamp(22px,3.2vw,40px)/1 Anton,Impact,sans-serif;color:var(--ink);letter-spacing:.01em}
@@ -65,7 +65,7 @@ input[type=range]{width:100%;accent-color:var(--sand);height:28px}
 .note{font-size:12px;color:var(--dim);margin:10px 0 0;letter-spacing:.04em}
 .hide{display:none!important}
 kbd{font:inherit;border:1px solid var(--line);padding:0 5px;color:var(--ink)}
-@media(max-width:620px){.wrap{padding:10px 10px 24px}
+@media(max-width:620px){.wrap{padding:10px 10px 24px}.stage{height:calc((100vw - 20px) * 2 / 3)}
  .bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
  .bar .go{grid-column:span 3;font-size:17px;padding:8px}
  .bar .star,.bar .sp{display:none}
@@ -157,7 +157,7 @@ kbd{font:inherit;border:1px solid var(--line);padding:0 5px;color:var(--ink)}
 {
 const $=id=>document.getElementById(id);
 const cv=$('cv'),stage=$('stage');
-const GW=480,GH=320,F=256,MAXP=400000;
+let GW=480;const GH=320,F=256,MAXP=400000;
 const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,alpha:false});
 
 /* ---------- Bessel table ---------- */
@@ -204,7 +204,7 @@ function setMode(i,impulse){
 function rebuild(){modes=modeList();modeIdx=Math.min(modeIdx,modes.length-1);if(chordOn)return;fB=genField(modes[modeIdx]);fA=new Float32Array(fC);blend=0;kick=Math.max(kick,.8);}
 
 /* ---------- particles ---------- */
-const px=new Float32Array(MAXP),py=new Float32Array(MAXP),dens=new Uint16Array(GW*GH),tex8=new Uint8Array(GW*GH);
+const px=new Float32Array(MAXP),py=new Float32Array(MAXP),dens=new Uint16Array(1440*GH),tex8=new Uint8Array(1440*GH);
 const disc=()=>S.plate!=='sq';
 function spawn(i){if(disc()){let x,y;do{x=Math.random()*2-1;y=Math.random()*2-1;}while(x*x+y*y>1);px[i]=x;py[i]=y;}else{px[i]=Math.random()*2-1;py[i]=Math.random()*2-1;}}
 function scatter(){for(let i=0;i<MAXP;i++)spawn(i);}
@@ -229,7 +229,7 @@ function step(str,splat){
     }
     if(splat){const gx=(cx+x*sc)|0,gy=(cy+y*sc)|0;if(gx>=0&&gx<GW&&gy>=0&&gy<GH)dens[gy*GW+gx]++;}
   }
-  if(splat){const area=dk?Math.PI*sc*sc:4*sc*sc,g=12/(N/area);for(let i=0;i<dens.length;i++){const v=dens[i]*g;tex8[i]=v>255?255:v;}}
+  if(splat){const area=dk?Math.PI*sc*sc:4*sc*sc,g=12/(N/area);for(let i=0,n=GW*GH;i<n;i++){const v=dens[i]*g;tex8[i]=v>255?255:v;}}
 }
 for(let k=0;k<160;k++)step(1,false);
 
@@ -260,7 +260,9 @@ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl
 gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,tex8);
 const U={};['res','grid','tx','seed','lo','soft','speck','inv','frame','shape','half_','cA','cB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
 gl.uniform3f(U.cA,0,0,0);gl.uniform3f(U.cB,210/255,1,2/255);gl.uniform2f(U.grid,GW,GH);gl.uniform2f(U.tx,1/GW,1/GH);
-function resize(){const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);gl.viewport(0,0,cv.width,cv.height);}
+function setGrid(w){w=Math.max(320,Math.min(1440,Math.round(w/2)*2));if(w===GW)return;GW=w;const n=GW*GH;if(dens.length<n)return;dens.fill(0);tex8.fill(0);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,tex8.subarray(0,n));gl.uniform2f(U.grid,GW,GH);gl.uniform2f(U.tx,1/GW,1/GH);}
+function resize(){const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(r.height>0)setGrid(GH*r.width/r.height);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);gl.viewport(0,0,cv.width,cv.height);}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 
 /* ---------- audio ---------- */
