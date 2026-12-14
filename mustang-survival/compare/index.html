@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mustang Survival: compare</title>
+<style>
+@font-face{font-family:Antonio;src:url(../fonts/antonio.woff2) format("woff2");font-weight:100 700;font-display:swap}
+@font-face{font-family:Rubik;src:url(../fonts/rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--ink:#1b1b1c;--g75:#636466;--g35:#747474;--g20:#ccc;--g15:#d1d3d4;--g9:#e9e9ea;--off:#fbfbfb;--tile:#f4f4f5;--acc:#d5d717;--pad:clamp(16px,3.2vw,40px)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Rubik,system-ui,sans-serif;color:var(--ink);background:#fff;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit}
+img{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{padding:var(--pad);max-width:1600px;margin:0 auto}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-bottom:clamp(14px,2vw,24px);border-bottom:1px solid var(--ink);margin-bottom:clamp(16px,2.4vw,28px)}
+.top .lead{display:flex;align-items:center;gap:14px;min-width:0}
+.top .logo{width:clamp(40px,5vw,56px);height:auto;flex:none}
+.kick{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--g75);margin:0 0 4px;font-weight:500}
+h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(22px,3.6vw,44px);line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.note{font-size:11px;color:var(--g35);margin:clamp(14px,2vw,22px) 0 0;letter-spacing:.02em}
+.price{font-weight:500;white-space:nowrap}
+.price s{color:var(--g35);font-weight:400;margin-right:6px}
+.badge{font-size:10.5px;font-weight:600;letter-spacing:.08em;background:var(--acc);padding:4px 7px;text-transform:uppercase;line-height:1}
+.sw{width:22px;height:22px;border:1px solid var(--g15);background-size:cover;background-position:center;position:relative;flex:none}
+.sw[aria-pressed="true"]{outline:1.5px solid var(--ink);outline-offset:2px}
+.sw:hover{border-color:var(--ink)}
+.chip{min-width:38px;height:34px;padding:0 9px;border:1px solid var(--g20);font-size:12px;font-weight:500;background:#fff;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,border-color .15s}
+.chip:hover:not(:disabled){border-color:var(--ink)}
+.chip:disabled{color:var(--g20);cursor:not-allowed;background:linear-gradient(to top right,transparent calc(50% - .5px),var(--g20) 50%,transparent calc(50% + .5px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.sw{width:18px;height:18px}
+.tog{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:500;flex:none;cursor:pointer;user-select:none}
+.tog i{width:38px;height:22px;border-radius:11px;background:var(--g20);position:relative;transition:background .2s;flex:none}
+.tog i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.tog[aria-checked="true"] i{background:var(--ink)}
+.tog[aria-checked="true"] i::after{transform:translateX(16px);background:var(--acc)}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px 10px;scrollbar-width:thin}
+.pk{flex:none;display:flex;align-items:center;gap:8px;border:1px solid var(--g20);padding:5px 12px 5px 5px;font-size:12px;font-weight:500;background:#fff;transition:border-color .15s,background .15s,color .15s,opacity .15s;max-width:220px;text-align:left}
+.pk img{width:38px;height:38px;object-fit:contain;background:#fff;flex:none}
+.pk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk:hover{border-color:var(--ink)}
+.pk[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pk.full{opacity:.38}
+.pk em{font-style:normal;width:16px;height:16px;border:1px solid currentColor;display:grid;place-items:center;font-size:11px;line-height:1;flex:none}
+.pk[aria-pressed="true"] em{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.msg{font-size:12px;color:var(--g75);height:18px;margin:-14px 0 2px;opacity:0;transition:opacity .2s}
+.msg.on{opacity:1}
+.tbl{display:grid;grid-template-columns:132px repeat(var(--n),minmax(0,1fr))}
+.row{display:contents}
+.row>*{padding:14px 14px;border-top:1px solid var(--g9);min-width:0;transition:opacity .25s,background .25s}
+.row>.lab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--g75);padding-left:0;display:flex;align-items:flex-start;gap:8px;position:relative}
+.row>.lab::before{content:"";position:absolute;left:-10px;top:14px;width:4px;height:16px;background:var(--acc);transform:scaleY(0);transition:transform .25s}
+.tbl.diff .row.d>.lab{color:var(--ink)}
+.tbl.diff .row.d>.lab::before{transform:none}
+.tbl.diff .row.same>*{opacity:.32}
+.row.head>*{border-top:0;padding-top:0}
+.col{animation:colin .35s ease}
+@keyframes colin{from{opacity:0;transform:translateY(8px)}}
+.hd .m{aspect-ratio:1/1;border:1px solid var(--g9);position:relative;background:#fff;margin-bottom:10px;max-width:230px}
+.hd .m img{width:100%;height:100%;object-fit:contain;transition:opacity .2s}
+.hd .x{position:absolute;right:6px;top:6px;width:28px;height:28px;background:#fff;border:1px solid var(--g20);font-size:16px;line-height:1;z-index:2}
+.hd .x:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hd .t{font-weight:500;font-size:14px;line-height:1.3;display:block;text-decoration:none;margin-bottom:8px}
+.hd .t:hover{text-decoration:underline}
+.hd .sws{display:flex;gap:7px;align-items:center;padding:2px;flex-wrap:wrap}
+.hd .cn{font-size:11.5px;color:var(--g75)}
+.slot{border:1px dashed var(--g20);aspect-ratio:1/1;max-width:230px;display:grid;place-items:center;text-align:center;color:var(--g75);font-size:12.5px;padding:12px;width:100%}
+.slot b{display:block;font-size:26px;font-weight:300;color:var(--ink);line-height:1}
+.slot:hover{border-color:var(--ink);color:var(--ink)}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags span{font-size:11.5px;border:1px solid var(--g20);padding:3px 7px}
+.scale{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:260px}
+.scale i{height:8px;background:var(--g9)}
+.scale i.on{background:var(--ink)}
+.scale+small,.v small{display:block;font-size:11.5px;color:var(--g75);margin-top:6px}
+.v b{font-weight:500}
+.v s{color:var(--g35);margin-right:4px}
+.rate{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;align-items:center;margin-top:8px;font-size:11px;color:var(--g75);max-width:260px}
+.rate .d{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.rate .d i{height:6px;background:var(--g9)}
+.rate .d i.on{background:var(--ink)}
+.wt{height:6px;background:var(--g9);margin-top:8px;max-width:260px}
+.wt i{display:block;height:100%;background:var(--ink);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.szs{display:flex;flex-wrap:wrap;gap:4px}
+.szs span{font-size:11.5px;min-width:30px;text-align:center;border:1px solid var(--g20);padding:3px 5px}
+.szs span.no{color:var(--g20);text-decoration:line-through;border-color:var(--g9)}
+.v .best{display:inline-block;margin-left:6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;background:var(--acc);padding:2px 5px;font-weight:600;vertical-align:1px}
+.tbl:not(.diff) .best{display:none}
+@media (max-width:760px){
+  .top{flex-direction:column;align-items:flex-start;gap:12px}.top .logo{display:none}
+  .tbl{grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:10px}
+  .row>*{padding:4px 0 14px;border-top:0}
+  .row>.lab{grid-column:1/-1;border-top:1px solid var(--g9);padding:12px 0 6px 0}
+  .row>.lab::before{left:auto;right:0;top:12px}
+  .row.head>.lab{display:none}
+  .hd .t{font-size:12.5px}.hd .cn{display:none}
+  .rate{grid-template-columns:1fr}.rate span{margin-bottom:-3px}
+  .tags span,.szs span{font-size:10.5px;padding:2px 4px;min-width:24px}
+  .slot{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="lead">
+      <img class="logo" alt="Mustang Survival" width="56" height="56" id="logo">
+      <div><p class="kick">Compare tool</p><h1>Side by side. Decision made.</h1></div>
+    </div>
+    <button class="tog" id="tog" role="switch" aria-checked="false"><i></i>Highlight differences</button>
+  </header>
+  <div class="pick" id="pick" role="group" aria-label="Choose up to three products"></div>
+  <p class="msg" id="msg" aria-live="polite">Three at a time. Remove one to add another.</p>
+  <main class="tbl" id="tbl"></main>
+  <p class="note">Working demo of the compare tool. Catalogue snapshot, December 2026.</p>
+</div>
+<script>
+const IMGMAP = {"MJ2950_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2950_featured_0.jpg?v=1796008142","MJ2950_product_7":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2950_product_7.jpg?v=1795748688","MJ2950_product_18":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2950_product_18.jpg?v=1795748576","MJ2950_product_25":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2950_product_25.jpg?v=1796008142","MJ2950_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2950_product_0.jpg?v=1795749155","sw_Mid_Grey_-_Ocean_Blue":"https://cdn.shopify.com/s/files/1/0253/5273/2717/files/Mid_Grey_-_Ocean_Blue.jpg?v=1774560796","MP2952_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MP2952_featured_0.jpg?v=1795748698","MP2952_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MP2952_product_0.jpg?v=1795749221","MSD150_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MSD150_featured_0.jpg?v=1793761369","MSD150_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MSD150_product_0.jpg?v=1795749241","MSD25002_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MSD25002_featured_0.jpg?v=1793761421","MSD25002_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MSD25002_product_0.jpg?v=1795749263","sw_Neptune-Pebble-Mahi":"https://cdn.shopify.com/s/files/1/0253/5273/2717/files/Neptune-Pebble-Mahi.jpg?v=1775761276","MJ1850_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ1850_featured_0.jpg?v=1795749123","MJ1850_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ1850_product_0.jpg?v=1795749123","MJ1050_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ1050_featured_0.jpg?v=1793675096","MJ1050_product_10":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ1050_product_10.jpg?v=1795749090","MJ1050_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ1050_product_0.jpg?v=1795749090","sw_Admiral_-_Mahi_Yellow":"https://cdn.shopify.com/s/files/1/0253/5273/2717/files/Admiral_-_Mahi_Yellow.jpg?v=1774560796","sw_Neptune_-_Red":"https://cdn.shopify.com/s/files/1/0253/5273/2717/files/Neptune_-_Red.jpg?v=1774560797","MP1050_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MP1050_featured_0.jpg?v=1793761276","MP1050_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MP1050_product_0.jpg?v=1795749200","MT1050_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT1050_featured_0.jpg?v=1793761489","MT1050_product_8":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT1050_product_8.jpg?v=1793761503","MT1050_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT1050_product_0.jpg?v=1793761489","MT0950_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT0950_featured_0.jpg?v=1795749285","MT0950_product_4":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT0950_product_4.jpg?v=1795748622","MT0950_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MT0950_product_0.jpg?v=1795749285","MJ2552_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2552_featured_0.jpg?v=1793675247","MJ2552_product_10":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2552_product_10.jpg?v=1795749134","MJ2552_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2552_product_0.jpg?v=1795749134","MJ2551_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2551_featured_0.jpg?v=1795749144","MJ2551_product_10":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2551_product_10.jpg?v=1795749134","MJ2551_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ2551_product_0.jpg?v=1795749144","MA0121_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MA0121_featured_0.jpg?v=1793674829","MA0121_product_1":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MA0121_product_1.jpg?v=1793674829","MA0121_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MA0121_product_0.jpg?v=1793674829","MJ3511_featured_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_featured_0.jpg?v=1795749167","MJ3511_product_0":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_0.jpg?v=1795749167","MJ3511_product_1":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_1.jpg?v=1795749167","MJ3511_product_2":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_2.jpg?v=1795749167","MJ3511_product_3":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_3.jpg?v=1795749167","MJ3511_product_4":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_4.jpg?v=1795749167","MJ3511_product_5":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_5.jpg?v=1795749167","MJ3511_product_6":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_6.jpg?v=1795748583","MJ3511_product_7":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MJ3511_product_7.jpg?v=1795748583","logo":"https://cdn.shopify.com/s/files/1/0244/2824/9134/files/MUSTANG_SURVIVAL_LOGO.jpg?v=1729639188"};
+const IMG = n => IMGMAP[n] + "&width=" + (n.startsWith("sw_") ? 80 : n === "logo" ? 160 : 800);
+const DATA = [{"id":"meris-waterproof-jacket-mj3511","t":"Meris Waterproof Jacket","p":899.99,"w":0,"b":"","c":[{"n":"Red","h":"#ea1630","sw":"","img":"MJ3511_featured_0","sz":[["XS",1],["S",1],["M",1],["L",0],["XL",0],["2XL",1]]},{"n":"Neptune Navy","h":"#272c48","sw":"","img":"MJ3511_product_6","sz":[["XS",1],["S",1],["M",0],["L",0],["XL",0],["2XL",1]]}],"act":["boating","sailing"],"ben":["waterproof"],"env":["coastal","offshore"],"fit":"Relaxed","mat":"Marine Spec BP","wt":1.88,"ty":"Jackets"},{"id":"womens-callan-waterproof-jacket-mj2950","t":"Women's Callan Waterproof Jacket","p":244.99,"w":349.99,"b":"30% OFF","c":[{"n":"Black","h":"#000000","sw":"","img":"MJ2950_featured_0","sz":[["S",0],["M",1],["L",1],["XL",1]]},{"n":"Admiral Gray","h":"#595E68","sw":"","img":"MJ2950_product_7","sz":[["S",0],["M",1],["L",1],["XL",1]]},{"n":"Mid Grey - Ocean Blue","h":"#000000","sw":"sw_Mid_Grey_-_Ocean_Blue","img":"MJ2950_product_18","sz":[["S",1],["M",1],["L",1],["XL",1]]},{"n":"Ocean Blue-Bluefin","h":"#00547F","sw":"","img":"MJ2950_product_25","sz":[["S",0],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["waterproof"],"env":["coastal","inshore"],"fit":"Regular","mat":"Marine Spec MP","wt":1.08,"ty":"Women's Jackets"},{"id":"womens-callan-waterproof-pants-mp2952","t":"Women's Callan Waterproof Pant","p":164.99,"w":274.99,"b":"40% OFF","c":[{"n":"Admiral Gray","h":"#595E68","sw":"","img":"MP2952_featured_0","sz":[["S",0],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling"],"ben":["waterproof"],"env":["coastal","inshore"],"fit":"Regular","mat":"Marine Spec MP","wt":0.52,"ty":"Women's Pants Shorts"},{"id":"womens-quadra-dry-suit-msd150","t":"Women's Quadra Dry Suit","p":999.99,"w":0,"b":"","c":[{"n":"Bluefin-Admiral Grey","h":"#33B1C9","sw":"","img":"MSD150_featured_0","sz":[["XS",1],["S",1],["M",1],["L",1],["XL",1]]}],"act":["paddling"],"ben":["waterproof"],"env":["inshore"],"fit":"Relaxed","mat":"Marine Spec BP","wt":2.32,"ty":"Women's Dry Suits"},{"id":"womens-helix-ccs-dry-suit-msd25002","t":"Women's Helix CCS Dry Suit","p":1599.99,"w":0,"b":"","c":[{"n":"Neptune-Pebble-Mahi","h":"","sw":"sw_Neptune-Pebble-Mahi","img":"MSD25002_featured_0","sz":[["XS",1],["S",1],["M",1],["L",1],["XL",1]]}],"act":["paddling"],"ben":[],"env":[],"fit":"Relaxed","mat":"Marine Spec BP","wt":3.24,"ty":"Women's Dry Suits"},{"id":"womens-ventus-hooded-windshell-mj1850","t":"Women's Ventus Hooded Windshell","p":139.99,"w":199.99,"b":"30% OFF","c":[{"n":"Admiral Gray","h":"#595E68","sw":"","img":"MJ1850_featured_0","sz":[["XS",1],["S",1],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["wind-protection"],"env":["coastal","inshore"],"fit":"Regular","mat":"Nylon ripstop with DWR coating","wt":0.48,"ty":"Women's Jackets"},{"id":"womens-taku-jacket-mj1050","t":"Women's Taku Waterproof Jacket","p":321.99,"w":459.99,"b":"30% OFF","c":[{"n":"Admiral - Mahi Yellow","h":"#000000","sw":"sw_Admiral_-_Mahi_Yellow","img":"MJ1050_featured_0","sz":[["S",1],["M",1],["L",0],["XL",0]]},{"n":"Neptune - Red","h":"#000000","sw":"sw_Neptune_-_Red","img":"MJ1050_product_10","sz":[["S",0],["M",0],["L",0],["XL",0]]}],"act":["boating","fishing"],"ben":["waterproof"],"env":["coastal","inshore"],"fit":"Regular","mat":"Marine Spec SP","wt":1.45,"ty":"Women's Jackets"},{"id":"womens-taku-bib-pant-mp1050","t":"Women's Taku Waterproof Bib","p":321.99,"w":459.99,"b":"30% OFF","c":[{"n":"Admiral Gray","h":"#595E68","sw":"","img":"MP1050_featured_0","sz":[["S",0],["M",0],["L",1],["XL",1]]}],"act":["boating","fishing"],"ben":["waterproof"],"env":["coastal","inshore"],"fit":"Regular","mat":"Marine Spec SP","wt":1.98,"ty":"Women's Pants Shorts"},{"id":"womens-adelphi-l-s-mt1050","t":"Women's Adelphi UV Hooded L/S","p":99.99,"w":0,"b":"","c":[{"n":"Pebble Grey","h":"#e3f2f9","sw":"","img":"MT1050_featured_0","sz":[["XS",1],["S",0],["M",0],["L",1],["XL",1]]},{"n":"Bluefin","h":"#22bfe0","sw":"","img":"MT1050_product_8","sz":[["XS",1],["S",0],["M",0],["L",0],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["uv-protection"],"env":["coastal","inshore","offshore","open-ocean"],"fit":"Regular","mat":"100% recycled Polyester","wt":0.49,"ty":"Women's Tops"},{"id":"womens-adelphi-l-s-mt0950","t":"Women's Adelphi UV L/S","p":59.49,"w":84.99,"b":"30% OFF","c":[{"n":"Black","h":"#000000","sw":"","img":"MT0950_featured_0","sz":[["XS",0],["S",0],["M",1],["L",1],["XL",1]]},{"n":"Bluefin","h":"#22bfe0","sw":"","img":"MT0950_product_4","sz":[["XS",0],["S",0],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["uv-protection"],"env":["coastal","inshore","offshore","open-ocean"],"fit":"Trim","mat":"100% recycled Polyester","wt":0.37,"ty":"Women's Tops"},{"id":"womens-torrens-hooded-thermal-jacket-mj2552","t":"Women's Torrens Hooded Thermal Jacket","p":215.99,"w":359.99,"b":"40% OFF","c":[{"n":"Black","h":"#000000","sw":"","img":"MJ2552_featured_0","sz":[["S",0],["M",0],["L",1],["XL",1]]},{"n":"Ocean Blue","h":"#177ba2","sw":"","img":"MJ2552_product_10","sz":[["S",1],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["insulated"],"env":["coastal","inshore","offshore","open-ocean"],"fit":"Regular","mat":"Polartec\u00ae Alpha\u00ae","wt":1.1,"ty":"Women's Jackets"},{"id":"womens-torrens-thermal-crew-jacket-mj2551","t":"Women's Torrens Thermal Crew Jacket","p":197.99,"w":329.99,"b":"40% OFF","c":[{"n":"Black","h":"#000000","sw":"","img":"MJ2551_featured_0","sz":[["S",0],["M",1],["L",1],["XL",1]]},{"n":"Mid Grey","h":"#c7cdd0","sw":"","img":"MJ2551_product_10","sz":[["S",0],["M",1],["L",1],["XL",1]]}],"act":["boating","fishing","paddling","sailing"],"ben":["insulated"],"env":["coastal","inshore","offshore","open-ocean"],"fit":"Regular","mat":"Polartec\u00ae Alpha\u00ae","wt":1.08,"ty":"Women's Jackets"},{"id":"womens-tee-ma0121","t":"Women's Tee","p":44.99,"w":0,"b":"","c":[{"n":"Black","h":"#000000","sw":"","img":"MA0121_featured_0","sz":[["XS",0],["S",1],["M",1],["L",0],["XL",0]]},{"n":"Navy Blue","h":"#333c66","sw":"","img":"MA0121_product_1","sz":[["XS",0],["S",1],["M",1],["L",0],["XL",0]]}],"act":["boating"],"ben":[],"env":[],"fit":"","mat":"100% Cotton","wt":0.4,"ty":"Women's Tops"}];
+const POOL = ["meris-waterproof-jacket-mj3511","womens-callan-waterproof-jacket-mj2950","womens-taku-jacket-mj1050","womens-torrens-hooded-thermal-jacket-mj2552","womens-torrens-thermal-crew-jacket-mj2551","womens-ventus-hooded-windshell-mj1850","womens-adelphi-l-s-mt1050","womens-quadra-dry-suit-msd150"];
+const MAX = 3;
+const SPEC = {"Marine Spec MP": [5, 3, 3], "Marine Spec SP": [4, 4, 4], "Marine Spec BP": [3, 5, 5]};
+const ENV = [["inshore", "Inshore"], ["coastal", "Coastal"], ["offshore", "Offshore"], ["open-ocean", "Open ocean"]];
+const NAME = {boating: "Boating", fishing: "Fishing", paddling: "Paddling", sailing: "Sailing", waterproof: "Waterproof", insulated: "Insulated", "uv-protection": "UV protection", "wind-protection": "Wind protection"};
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const money = v => "$" + v.toLocaleString("en-CA", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const short = t => t.replace(/^Women's /, "");
+$("#logo").src = IMG("logo");
+const byId = id => DATA.find(p => p.id === id);
+let sel = POOL.slice(1, 4), fresh = null;
+const colour = {};
+const tbl = $("#tbl"), pick = $("#pick"), msg = $("#msg");
+
+const ROWS = [
+  ["Price", p => (p.w ? "<s>" + money(p.w) + "</s> " : "") + "<b>" + money(p.p) + "</b>", p => p.p, {low: "Lowest"}],
+  ["Ideal for", p => '<div class="tags">' + p.act.map(a => "<span>" + NAME[a] + "</span>").join("") + "</div>", p => p.act.join()],
+  ["Primary benefit", p => "<b>" + (p.ben.map(b => NAME[b]).join(", ") || "n/a") + "</b>", p => p.ben.join()],
+  ["Environment", p => '<div class="scale">' + ENV.map(e => '<i class="' + (p.env.includes(e[0]) ? "on" : "") + '"></i>').join("") + "</div><small>" + (ENV.filter(e => p.env.includes(e[0])).map(e => e[1]).join(", ") || "n/a") + "</small>", p => p.env.join()],
+  ["Fit", p => "<b>" + (p.fit || "n/a") + "</b>", p => p.fit],
+  ["Material", p => { const r = SPEC[p.mat]; return "<b>" + p.mat + "</b>" + (r ? '<div class="rate">' + ["Breathable", "Robust", "Waterproof"].map((n, i) => "<span>" + n + '</span><div class="d">' + [1, 2, 3, 4, 5].map(k => '<i class="' + (k <= r[i] ? "on" : "") + '"></i>').join("") + "</div>").join("") + "</div>" : ""); }, p => p.mat],
+  ["Weight", (p, all) => { const mx = Math.max(...all.map(q => q.wt)); return "<b>" + p.wt.toFixed(2) + ' lb</b><div class="wt"><i style="width:' + (p.wt / mx * 100) + '%"></i></div>'; }, p => p.wt, {low: "Lightest"}],
+  ["Sizes in stock", p => { const c = p.c[colour[p.id] || 0]; return '<div class="szs">' + c.sz.map(s => '<span class="' + (s[1] ? "" : "no") + '">' + s[0] + "</span>").join("") + "</div>"; }, p => p.c[colour[p.id] || 0].sz.filter(s => s[1]).map(s => s[0]).join()]
+];
+
+function drawPick() {
+  pick.innerHTML = "";
+  POOL.forEach(id => {
+    const p = byId(id), on = sel.includes(id);
+    const b = el("button", "pk" + (!on && sel.length >= MAX ? " full" : ""), '<img alt="" src="' + IMG(p.c[0].img) + '"><span>' + short(p.t) + "</span><em>" + (on ? "✓" : "+") + "</em>");
+    b.type = "button"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", (on ? "Remove " : "Compare ") + p.t);
+    b.addEventListener("click", () => flip(id));
+    pick.append(b);
+  });
+}
+function flip(id) {
+  if (sel.includes(id)) sel = sel.filter(x => x !== id);
+  else if (sel.length >= MAX) { msg.classList.add("on"); clearTimeout(flip.t); flip.t = setTimeout(() => msg.classList.remove("on"), 2400); return; }
+  else { sel.push(id); fresh = id; }
+  msg.classList.remove("on");
+  draw();
+}
+function draw() {
+  drawPick();
+  const ps = sel.map(byId), n = Math.max(2, Math.min(MAX, ps.length + (ps.length < MAX ? 1 : 0)));
+  tbl.style.setProperty("--n", n);
+  tbl.innerHTML = "";
+  const head = el("div", "row head"); head.append(el("div", "lab", ""));
+  ps.forEach(p => {
+    const ci = colour[p.id] || 0, c = p.c[ci];
+    const hd = el("div", "hd" + (fresh === p.id ? " col" : "")), m = el("div", "m");
+    const im = el("img"); im.src = IMG(c.img); im.alt = p.t + ", " + c.n; m.append(im);
+    const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + p.t); x.addEventListener("click", () => flip(p.id)); m.append(x);
+    const t = el("a", "t", short(p.t)); t.href = "https://mustangsurvival.ca/products/" + p.id; t.target = "_blank"; t.rel = "noopener";
+    const sws = el("div", "sws");
+    p.c.forEach((cc, i) => {
+      const b = el("button", "sw"); b.type = "button"; b.title = cc.n; b.setAttribute("aria-label", cc.n); b.setAttribute("aria-pressed", i === ci);
+      if (cc.sw) b.style.backgroundImage = "url(" + IMG(cc.sw) + ")"; else b.style.backgroundColor = cc.h;
+      b.addEventListener("click", () => { colour[p.id] = i; fresh = null; draw(); });
+      sws.append(b);
+    });
+    sws.append(el("span", "cn", c.n));
+    hd.append(m, t, sws); head.append(hd);
+  });
+  for (let i = ps.length; i < n; i++) {
+    const w = el("div", "hd"), s = el("button", "slot", "<span><b>+</b>Add a product<br>from the row above</span>"); s.type = "button";
+    s.addEventListener("click", () => { pick.scrollIntoView({behavior: "smooth", block: "nearest"}); const f = pick.querySelector('.pk[aria-pressed="false"]'); if (f) f.focus({preventScroll: true}); });
+    w.append(s); head.append(w);
+  }
+  tbl.append(head);
+  ROWS.forEach(([lab, cell, sig, opt]) => {
+    const row = el("div", "row"), sigs = ps.map(sig), same = ps.length > 1 && sigs.every(s => String(s) === String(sigs[0]));
+    row.classList.add(ps.length < 2 ? "one" : same ? "same" : "d");
+    row.append(el("div", "lab", lab));
+    const lo = opt && !same && ps.length > 1 ? Math.min(...sigs) : null;
+    ps.forEach((p, i) => {
+      const v = el("div", "v" + (fresh === p.id ? " col" : ""), cell(p, ps));
+      if (lo !== null && sigs[i] === lo && sigs.filter(s => s === lo).length === 1) v.querySelector("b").insertAdjacentHTML("afterend", '<span class="best">' + opt.low + "</span>");
+      row.append(v);
+    });
+    for (let i = ps.length; i < n; i++) row.append(el("div", "v"));
+    tbl.append(row);
+  });
+  fresh = null;
+}
+const tog = $("#tog");
+tog.addEventListener("click", () => { const on = tog.getAttribute("aria-checked") !== "true"; tog.setAttribute("aria-checked", on); tbl.classList.toggle("diff", on); });
+draw();
+(function(){var post=function(){try{parent.postMessage({fslEmbedHeight:document.documentElement.scrollHeight},"*")}catch(e){}};if(window.ResizeObserver)new ResizeObserver(post).observe(document.body);addEventListener("load",post);post()})();
+</script>
+</body>
+</html>
