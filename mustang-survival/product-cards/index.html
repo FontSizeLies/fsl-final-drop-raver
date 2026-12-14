@@ -80,6 +80,7 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
 .qbtn:hover,.card.open .qbtn{background:var(--ink);color:#fff}
 @media (max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:521px) and (max-width:1000px){.media{aspect-ratio:4/3}}
+@media (min-width:1001px){.media{aspect-ratio:auto;height:min(calc((min(100vw,1600px) - 2*var(--pad) - 3*clamp(12px,1.6vw,24px))/4),300px)}}
 @media (max-width:520px){.top{align-items:center}.top .logo{display:none}.cartbtn{padding:0 10px;gap:8px}.sws .cn{display:none}.qa{padding:8px}.qa p{margin-bottom:6px}.qa p span{display:none}.qa .sizes{gap:4px}.qa .chip{min-width:0;flex:1 1 28%;height:30px;padding:0 2px}}
 </style>
 </head>

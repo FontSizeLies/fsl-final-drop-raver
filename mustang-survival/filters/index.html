@@ -55,6 +55,7 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
 .sizes{display:flex;flex-wrap:wrap;gap:6px}
 .sizes .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .rh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:34px;margin-bottom:14px}
+.lay>section{min-width:0}
 .pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 10px;background:var(--ink);color:#fff;font-size:12px;animation:pop .2s ease}
 .pill b{font-weight:400;font-size:15px;line-height:1;opacity:.7}
 .pill:hover b{opacity:1}
@@ -63,9 +64,16 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
 .hint{font-size:12.5px;color:var(--g75)}
 .sort{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--g75)}
 .sort select{font:inherit;color:var(--ink);border:1px solid var(--g20);height:32px;padding:0 8px;background:#fff;border-radius:0}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.4vw,20px);position:relative}
-.p{min-width:0;transition:opacity .25s}
+.railwrap{position:relative}
+.grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:clamp(170px,14.5vw,232px);align-items:start;gap:clamp(14px,1.4vw,22px) clamp(10px,1.2vw,18px);overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0;padding-bottom:14px;scrollbar-width:thin;scrollbar-color:var(--g20) transparent;position:relative}
+.grid::-webkit-scrollbar{height:4px}.grid::-webkit-scrollbar-thumb{background:var(--g20)}
+.nav{display:flex;gap:6px;margin-left:8px}
+.nav button{width:34px;height:34px;border:1px solid var(--g20);display:grid;place-items:center;font-size:16px;line-height:1}
+.nav button:hover:not(:disabled){border-color:var(--ink);background:var(--ink);color:#fff}
+.nav button:disabled{opacity:.3;cursor:default}
+.p{min-width:0;scroll-snap-align:start;transition:opacity .25s}
 .p.hide{display:none}
+.p .tags{min-height:20px}
 .p.in{animation:fadein .35s ease}
 @keyframes fadein{from{opacity:0;transform:translateY(8px)}}
 .p .m{aspect-ratio:1/1;border:1px solid var(--g9);position:relative;background:#fff}
@@ -77,14 +85,13 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
 .p .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .p .tags span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--g20);padding:2px 5px;color:var(--g75);transition:background .2s,color .2s,border-color .2s}
 .p .tags span.hit{background:var(--acc);border-color:var(--acc);color:var(--ink)}
-.none{grid-column:1/-1;border:1px dashed var(--g20);padding:36px 20px;text-align:center;color:var(--g75)}
+.none{grid-row:1/-1;grid-column:1/-1;width:min(560px,70vw);border:1px dashed var(--g20);padding:36px 20px;text-align:center;color:var(--g75)}
 .none button{text-decoration:underline;color:var(--ink);font-weight:500}
 #tt{position:fixed;z-index:50;max-width:260px;background:var(--ink);color:#fff;padding:12px 14px;font-size:12.5px;line-height:1.45;opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .15s,transform .15s}
 #tt.on{opacity:1;transform:none}
 #tt b{display:block;font-family:Antonio,sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:14px;margin-bottom:4px;color:var(--acc)}
 #tt::before{content:"";position:absolute;left:var(--ax,20px);top:-5px;width:10px;height:10px;background:var(--ink);transform:rotate(45deg)}
 #tt.up::before{top:auto;bottom:-5px}
-@media (max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){
   .lay{grid-template-columns:1fr;gap:12px}
   .ftog{display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;border:1px solid var(--ink);padding:0 14px;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
@@ -92,7 +99,11 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
   .ftog[aria-expanded="true"] i{transform:rotate(45deg)}
   .facets{display:none;padding-top:14px}
   .facets.on{display:block}
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid{grid-template-rows:auto;grid-auto-columns:min(56vw,236px)}
+  .rh{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.rh::-webkit-scrollbar{display:none}.rh>*{flex:none}
+  aside{position:relative;z-index:30}
+  .facets{position:absolute;left:0;right:0;top:52px;background:#fff;border:1px solid var(--ink);padding:14px 16px;max-height:var(--sheet,520px);overflow:auto;box-shadow:0 24px 50px -20px rgba(0,0,0,.4)}
+  .sort{display:none}
   .top .logo{display:none}
   .opt{min-height:40px}
 }
@@ -114,7 +125,7 @@ h1{font-family:Antonio,Impact,sans-serif;font-weight:700;text-transform:uppercas
     </aside>
     <section>
       <div class="rh" id="rh"></div>
-      <div class="grid" id="grid"></div>
+      <div class="railwrap"><div class="grid" id="grid"></div></div>
     </section>
   </div>
   <p class="note">Working demo of the filter system. Hover or tap the <i>i</i> marks. Catalogue snapshot, December 2026.</p>
@@ -251,8 +262,20 @@ function draw() {
   const s = el("label", "sort", "Sort"), sel = el("select");
   [["featured", "Featured"], ["asc", "Price, low to high"], ["desc", "Price, high to low"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; o.selected = v === sort; sel.append(o); });
   sel.addEventListener("change", () => { sort = sel.value; draw(); }); s.append(sel); rh.append(s);
+  const nav = el("div", "nav"); nav.innerHTML = '<button type="button" aria-label="Previous products">←</button><button type="button" aria-label="Next products">→</button>';
+  if (!matchMedia("(max-width:760px)").matches) s.after(nav); else rh.append(nav);
+  const [pv, nx] = nav.children, step = () => grid.clientWidth * 0.8;
+  pv.addEventListener("click", () => grid.scrollBy({left: -step(), behavior: "smooth"}));
+  nx.addEventListener("click", () => grid.scrollBy({left: step(), behavior: "smooth"}));
+  const upd = () => { pv.disabled = grid.scrollLeft < 4; nx.disabled = grid.scrollLeft + grid.clientWidth > grid.scrollWidth - 4; };
+  grid.onscroll = upd; setTimeout(upd, 400); upd();
+  grid.scrollTo({left: 0});
   $("#ftl").textContent = act ? "Filters (" + act + ")" : "Filters";
 }
+grid.tabIndex = 0; grid.setAttribute("aria-label", "Products");
+grid.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); grid.scrollBy({left: (e.key === "ArrowRight" ? 1 : -1) * grid.clientWidth * 0.8, behavior: "smooth"}); } });
+document.addEventListener("click", e => { if (matchMedia("(max-width:760px)").matches && facets.classList.contains("on") && !e.target.closest("aside") && !e.target.closest("#tt")) { facets.classList.remove("on"); $("#ftog").setAttribute("aria-expanded", false); } });
+const sheetH = () => document.documentElement.style.setProperty("--sheet", Math.max(280, innerHeight - 150) + "px"); sheetH(); addEventListener("resize", sheetH);
 $("#ftog").addEventListener("click", e => { const on = facets.classList.toggle("on"); e.currentTarget.setAttribute("aria-expanded", on); });
 draw();
 (function(){var post=function(){try{parent.postMessage({fslEmbedHeight:document.documentElement.scrollHeight},"*")}catch(e){}};if(window.ResizeObserver)new ResizeObserver(post).observe(document.body);addEventListener("load",post);post()})();
