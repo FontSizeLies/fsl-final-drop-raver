@@ -16,6 +16,7 @@ a{color:inherit}
 img{display:block;max-width:100%}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .wrap{padding:var(--pad);max-width:1600px;margin:0 auto}
+@media (min-width:1001px){.wrap{padding-left:max(var(--pad),76px)}}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-bottom:clamp(14px,2vw,24px);border-bottom:1px solid var(--ink);margin-bottom:clamp(16px,2.4vw,28px)}
 .top .lead{display:flex;align-items:center;gap:14px;min-width:0}
 .top .logo{width:clamp(40px,5vw,56px);height:auto;flex:none}
