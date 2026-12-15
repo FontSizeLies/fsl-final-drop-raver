@@ -515,6 +515,9 @@ function update() {
 /* ---------- camera: one authored move ---------- */
 const target = new T.Vector3(1.3, 2.2, 1.6);
 const sm = x => x * x * (3 - 2 * x);
+// the closed crate sits off to one side of the finished building, so the shot opens centred on the crate and eases over to the building
+const crateAim = new T.Vector3(0, 1.33, 0);
+const aim = new T.Vector3();
 // k: build progress. d: 0..1 slow drift while the finished building is held
 function placeCam(k, d) {
   const portrait = cam.aspect < 1;
@@ -522,13 +525,27 @@ function placeCam(k, d) {
   const el = (portrait ? .22 : .16) + .1 * (1 - io(cl(k * 2)));
   const hf = Math.atan(Math.tan(cam.fov * PI / 360) * cam.aspect);
   const rad = Math.max(27, (portrait ? 13.2 : 15.5) / Math.tan(hf)) * (1 - .32 * (1 - io(cl(k * 5)))) * (1 - .03 * sm(d));
-  cam.position.set(target.x + rad * Math.cos(el) * Math.sin(az), target.y + rad * Math.sin(el), target.z + rad * Math.cos(el) * Math.cos(az));
-  cam.lookAt(target);
+  aim.lerpVectors(crateAim, target, io(cl(k * 4)));
+  cam.position.set(aim.x + rad * Math.cos(el) * Math.sin(az), aim.y + rad * Math.sin(el), aim.z + rad * Math.cos(el) * Math.cos(az));
+  cam.lookAt(aim);
+}
+// centre the crate's outline in the frame: project its corners, then slide the aim point until the outline is in the middle
+const corners = [-6.1, 6.1].flatMap(x => [0, 2.66].flatMap(y => [-1.25, 1.25].map(z => new T.Vector3(x, y, z)))), pv = new T.Vector3(), side = new T.Vector3(), upv = new T.Vector3();
+function centreCrate() {
+  crateAim.set(0, 1.33, 0);
+  for (let i = 0; i < 4; i++) {
+    placeCam(0, 0); cam.updateMatrixWorld(true);
+    let l = 9, r = -9, b = 9, t = -9;
+    for (const c of corners) { pv.copy(c).project(cam); l = Math.min(l, pv.x); r = Math.max(r, pv.x); b = Math.min(b, pv.y); t = Math.max(t, pv.y); }
+    const half = cam.position.distanceTo(crateAim) * Math.tan(cam.fov * PI / 360);
+    cam.matrixWorld.extractBasis(side, upv, pv);
+    crateAim.addScaledVector(side, (l + r) / 2 * half * cam.aspect).addScaledVector(upv, (b + t) / 2 * half);
+  }
 }
 let dirty = true, onScreen = true;
 function resize() {
   const w = innerWidth, h = innerHeight;
-  R.setPixelRatio(PR); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 44 : 30; cam.updateProjectionMatrix(); dirty = true;
+  R.setPixelRatio(PR); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 44 : 30; cam.updateProjectionMatrix(); centreCrate(); dirty = true;
 }
 addEventListener('resize', resize); resize();
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; dirty = true; }).observe(R.domElement);
@@ -587,6 +604,7 @@ else {
 }
 K = 0; update(); placeCam(0, 0); R.shadowMap.needsUpdate = true; R.render(S, cam); dirty = false;
 sw.classList.remove('boot');
+try { window.top.postMessage({ fslPainted: true }, '*'); } catch (e) {}
 
 /* ---------- loop: draws only when something changed ---------- */
 // fold-back in three beats: details and roof, then walls, then the crate closes
