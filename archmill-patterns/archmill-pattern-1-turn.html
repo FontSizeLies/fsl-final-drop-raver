@@ -206,7 +206,9 @@ class ArchmillPattern extends HTMLElement {
     if (!gl) { this.style.background = this.getAttribute('pattern') === '3' ? '#2B3EA7' : '#' + GROUND; return; }
     const prog = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
-      const s = gl.createShader(type); gl.shaderSource(s, src.replace('PAPER=vec3(205,208,229)/255.', 'PAPER=vec3(' + PAPER.map(v => v.toFixed(5)).join(',') + ')')); gl.compileShader(s);
+      const s = gl.createShader(type); gl.shaderSource(s, src.replace('PAPER=vec3(205,208,229)/255.', 'PAPER=vec3(' + PAPER.map(v => v.toFixed(5)).join(',') + ')')
+        /* on white or near-white: the pale shapes go back to light grey-blue so they stay visible */
+        .replace(Math.min(...PAPER) > .9 ? 'PALE=vec3(234,236,246)/255.' : '\0', 'PALE=vec3(205,208,229)/255.').replace(Math.min(...PAPER) > .9 ? 'WHITE=vec3(1)' : '\0', 'WHITE=vec3(240,241,248)/255.')); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
       gl.attachShader(prog, s);
     }
