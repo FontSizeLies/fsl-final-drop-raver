@@ -56,7 +56,9 @@ const DPR = window.devicePixelRatio || 1; let PR = Math.min(DPR, 2); R.setPixelR
 R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1;
 R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; // redrawn only while something moves
 const MAXA = Math.min(8, R.capabilities.getMaxAnisotropy());
-R.setClearColor(0xffffff, 1);
+// page colour: white, or ?bg=RRGGBB to match the section it sits in
+const BG = (new URLSearchParams(location.search).get('bg') || '').match(/^[0-9a-f]{6}$/i);
+R.setClearColor(BG ? '#' + BG[0] : 0xffffff, 1); if (BG) document.documentElement.style.background = document.body.style.background = '#' + BG[0];
 document.body.prepend(R.domElement);
 const S = new T.Scene();
 const pm = new T.PMREMGenerator(R);
