@@ -20,7 +20,7 @@
 if (customElements.get('archmill-pattern')) return;
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-const BLUE = hex('#2B3EA7'), NAVY = hex('#070F6D'), MID = hex('#5363B7'), PALE = hex('#CDD0E5'), PAPER = hex('#F3E9D1');
+const BLUE = hex('#2B3EA7'), NAVY = hex('#070F6D'), MID = hex('#5363B7'), PALE = hex('#CDD0E5'), PAPER = hex('#CDD0E5');
 
 /* Pattern 1: which corner of each tile is rounded. 1 TL, 2 TR, 3 BR, 4 BL, 0 empty */
 const P1 = ['34341223', '21043210', '41040232', '10430304', '32101021', '04321013', '24043240', '43243402'];
@@ -51,7 +51,7 @@ uniform sampler2D uData;
 out vec4 o;
 
 const vec3 BLUE=vec3(43,62,167)/255., MID=vec3(83,99,183)/255., SOFT=vec3(124,135,198)/255.,
-  HAZE=vec3(164,172,214)/255., PALE=vec3(205,208,229)/255., PAPER=vec3(243,233,209)/255., WHITE=vec3(251,246,234)/255.;
+  HAZE=vec3(164,172,214)/255., PALE=vec3(234,236,246)/255., PAPER=vec3(205,208,229)/255., WHITE=vec3(1);
 float px, seal;   /* seal: at rest, edges overlap the tile by a pixel so neighbours join; it fades as a tile pulls away */
 float cov(float d){ return clamp(.5 - d/px, 0., 1.); }
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
@@ -202,7 +202,7 @@ class ArchmillPattern extends HTMLElement {
 
   initGL() {
     const gl = this.gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
-    if (!gl) { this.style.background = this.getAttribute('pattern') === '3' ? '#2B3EA7' : '#F3E9D1'; return; }
+    if (!gl) { this.style.background = this.getAttribute('pattern') === '3' ? '#2B3EA7' : '#CDD0E5'; return; }
     const prog = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
