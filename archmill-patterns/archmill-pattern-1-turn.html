@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archmill pattern 1: turn</title>
+<style>:root{color-scheme:light}html,body{margin:0;height:100%;background:#F5F5F5}body{overflow:hidden}archmill-pattern{position:fixed!important;inset:0}</style></head><body>
+<archmill-pattern pattern="1"></archmill-pattern>
+<script>
+/* <archmill-pattern> : the three Archmill House brand patterns as live WebGL2 tile fields.
+   At rest each one matches the brand guidelines artwork. Hover moves single tiles, click sends a wave.
+
+   <archmill-pattern pattern="1"></archmill-pattern>
+   pattern  1 turn | 2 switch | 3 reshape            (default 1)
+   tile     target tile size in px                   (default: a tenth of the width, 74 to 180)
+   speed    motion speed multiplier                  (default 1)
+   hold     seconds before it returns to the artwork (default 3, "off" = never)
+
+   Method: el.pulse(x, y)  sends a wave from a point in px, or from the centre.
+   Event:  "layout"        detail { cell, xs, ys } = tile edges in px, for snapping content to the grid. Also kept on el.grid. */
+(() => {
+if (customElements.get('archmill-pattern')) return;
+
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const BLUE = hex('#2B3EA7'), NAVY = hex('#070F6D'), MID = hex('#5363B7'), PALE = hex('#CDD0E5'), PAPER = hex('#F5F5F5');
+
+/* Pattern 1: which corner of each tile is rounded. 1 TL, 2 TR, 3 BR, 4 BL, 0 empty */
+const P1 = ['34341223', '21043210', '41040232', '10430304', '32101021', '04321013', '24043240', '43243402'];
+
+/* Pattern 3: corner radii TL TR BR BL in tile units (negative = scooped), shape colour, ground colour */
+const ARCH = [.5, .5, 0, 0], CUP = [0, 0, .5, .5], DISC = [.5, .5, .5, .5], STAR = [-.5, -.5, -.5, -.5], SQ = [0, 0, 0, 0];
+const P3 = [
+  [[.937, 0, .829, 0], PALE], [[.696, 0, 0, 0], NAVY], [SQ, MID], [SQ, PALE], [SQ, BLUE],
+  [[0, .829, 0, .937], NAVY], [[0, 0, .64, 0], PALE], [DISC, NAVY], [STAR, PALE, MID], [ARCH, NAVY],
+  [STAR, PALE, MID], [[0, .5, .5, 0], NAVY], [CUP, PALE], [DISC, NAVY], [CUP, MID],
+  [ARCH, NAVY], [[0, 1, 0, 0], PALE], [[.881, 0, 0, 0], NAVY], [[0, .937, 0, .753], PALE], [SQ, NAVY],
+  [CUP, PALE], [[0, 0, 0, .761], MID], [[0, 0, .911, 0], NAVY], [[.937, 0, .753, 0], PALE], [DISC, NAVY]
+].map(([r, fg, bg]) => ({ r, fg, bg: bg || BLUE }));
+
+/* Pattern 2 has uneven rows: edges in tile widths over one 5-tile repeat */
+const ROWS2 = [0, 1.0937, 2.1868, 3.2805, 4.1397, 5];
+
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+
+const FS = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform vec2 uRes, uCell;
+uniform int uPat;
+uniform float uRows[6];
+uniform sampler2D uData;
+out vec4 o;
+
+const vec3 BLUE=vec3(43,62,167)/255., MID=vec3(83,99,183)/255., SOFT=vec3(124,135,198)/255.,
+  HAZE=vec3(164,172,214)/255., PALE=vec3(205,208,229)/255., PAPER=vec3(245)/255., WHITE=vec3(1);
+float px, seal;   /* seal: at rest, edges overlap the tile by a pixel so neighbours join; it fades as a tile pulls away */
+float cov(float d){ return clamp(.5 - d/px, 0., 1.); }
+mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+
+/* one corner: r > 0 rounds it, r < 0 scoops it. q points at the corner, which sits at h */
+float corner(vec2 q, vec2 h, float r){
+  if (r < 0.) return -r - length(q - h);
+  vec2 v = q - (h - r);
+  return (v.x > 0. && v.y > 0.) ? length(v) - r : -1.;
+}
+float tile(vec2 p, vec2 h, vec4 r){
+  float d = max(abs(p.x)-h.x, abs(p.y)-h.y) - seal;
+  d = max(d, corner(p*vec2(-1,-1), h, r.x));
+  d = max(d, corner(p*vec2( 1,-1), h, r.y));
+  d = max(d, corner(p*vec2( 1, 1), h, r.z));
+  return max(d, corner(p*vec2(-1, 1), h, r.w));
+}
+/* quarter ellipse filling the tile; s points at the rounded corner */
+float quarter(vec2 p, vec2 h, vec2 s){
+  vec2 q = (p*s + h)/(2.*h);
+  float f = length(q), g = length(q/(2.*h))/max(f, 1e-4);
+  return max(max(abs(p.x)-h.x, abs(p.y)-h.y) - seal, (f-1.)/max(g, 1e-4));
+}
+float halfDisc(vec2 p, vec2 h, vec2 r){
+  vec2 q = vec2(p.x + h.x, p.y);
+  float f = length(q/r), g = length(q/(r*r))/max(f, 1e-4);
+  return max((f-1.)/max(g, 1e-4), -q.x - seal);
+}
+/* slope triangle; s points at its square corner */
+float tri(vec2 p, vec2 h, vec2 s){
+  float d = -(p.x*s.x/h.x + p.y*s.y/h.y)/length(1./h);
+  return max(d, max(abs(p.x)-h.x, abs(p.y)-h.y) - seal);
+}
+float capsule(vec2 p, float a, float b, float r){ p.x -= clamp(p.x, a+r, b-r); return length(p) - r; }
+
+vec3 switches(vec2 g){
+  float rep = floor(g.y/5.), y = g.y - rep*5.; int r = 0;
+  for (int i=1;i<5;i++) if (y >= uRows[i]) r = i;
+  int col = int(floor(g.x)), c = col - (col/5)*5;
+  float H = uRows[r+1]-uRows[r];
+  vec2 h = vec2(.5, H*.5);
+  vec2 p = vec2(fract(g.x)-.5, y-uRows[r]-h.y);
+  int row = int(rep)*5 + r, n = r*5+c;
+  bool pair = n==0||n==1||n==23||n==24;
+  bool right = n==1||n==24;
+  if (right) col -= 1;
+  vec4 s = texelFetch(uData, ivec2(col*4+3, row), 0);
+  float k = s.x, pop = texelFetch(uData, ivec2(col*4+2, row), 0).w;
+
+  if (pair) {
+    float x = p.x + .5 + (right ? 1. : 0.), R = H*.5;
+    vec2 q = vec2((x-1.)/pop+1., p.y/pop);
+    float a = n<2 ? .0165 : .0151, b = a+1.985, kx = mix(b-R, a+R, clamp(k, -.02, 1.02));
+    vec3 v = mix(PAPER, PALE, cov(capsule(q, a, b, R)*pop));
+    return mix(v, SOFT, cov((length(vec2(q.x-kx, q.y))-R)*pop));
+  }
+  p /= pop; seal = clamp(px - .5*(1.-pop), 0., px);
+  float t = clamp(k, 0., 1.);
+  if (n==4||n==11) {
+    float R = mix(.5006, .25, k);
+    return mix(PAPER, n==4?BLUE:SOFT, cov((length(p)-R)*pop));
+  }
+  if (n==2||n==6||n==18||n==19||n==22) {
+    vec3 v = n==6?MID : n==18?BLUE : n==22?HAZE : mix(WHITE, PALE, t);
+    return mix(PAPER, v, cov(tile(p, h, vec4(max(k,0.)*min(h.x,h.y)))*pop));
+  }
+  if (n==16||n==17) {
+    float top = n==16 ? mix(0., .359, k) : mix(.359, 0., k);
+    vec2 hh = vec2(.5, (H-top)*.5);
+    return mix(PAPER, BLUE, cov(tile(p-vec2(0., top*.5), hh, vec4(.5,.5,0,0))*pop));
+  }
+  /* everything else flips over like a card */
+  float f = cos(3.14159265*k); f = (f<0.?-1.:1.)*max(abs(f), .02);
+  bool vert = n==5||n==8||n==12||n==15||n==21;
+  if (vert) p.y /= f; else p.x /= f;
+  float m = abs(f)*pop, d; seal = clamp(px - .5*(1.-m), 0., px); vec3 bg = PAPER, v = BLUE;
+  if (n==3)       d = tri(p, h, vec2(-1,-1));
+  else if (n==8)  d = tri(p, h, vec2(-1, 1));
+  else if (n==9)  { d = tri(p, h, vec2(1,1)); bg = WHITE; }
+  else if (n==13) d = tri(p, h, vec2(1,1));
+  else if (n==5)  { d = tile(p, h, vec4(0,1,0,0)); v = PALE; }
+  else if (n==10) d = tile(p, h, vec4(0,0,0,1));
+  else if (n==12) { d = tile(p, h, vec4(1,0,0,0)); v = mix(WHITE, PALE, t); }
+  else if (n==7)  d = halfDisc(p, h, vec2(.628, h.y));
+  else if (n==14) { d = halfDisc(p, h, vec2(.519, h.y)); v = PALE; }
+  else if (n==15) { d = quarter(p, h, vec2(1,-1)); v = SOFT; bg = PALE; }
+  else if (n==20) { d = quarter(p, h, vec2(-1,1)); v = mix(WHITE, PALE, t); }
+  else            { d = quarter(p, h, vec2(1,1)); v = HAZE; bg = BLUE; }
+  return mix(bg, v, cov(d*m));
+}
+
+vec3 tiles(vec2 g){
+  ivec2 id = ivec2(floor(g)); vec2 f = fract(g)-.5;
+  vec4 r = texelFetch(uData, ivec2(id.x*4,id.y), 0), fg = texelFetch(uData, ivec2(id.x*4+1,id.y), 0),
+       bg = texelFetch(uData, ivec2(id.x*4+2,id.y), 0), s = texelFetch(uData, ivec2(id.x*4+3,id.y), 0);
+  float a = fg.w*1.57079633, fit = (abs(cos(a))+abs(sin(a)))/bg.w;   /* shrink so a turning tile stays in its cell */
+  seal = clamp(px - .5*(1.-1./fit), 0., px);
+  float m = cov(tile(rot(a)*f*fit, vec2(.5), r)/fit)*s.y;
+  float inv = cov(length(f) - s.x*.76 + px);                          /* colour swap opens from the tile centre */
+  return mix(bg.rgb, fg.rgb, mix(m, 1.-m, inv));
+}
+
+void main(){
+  vec2 g = vec2(gl_FragCoord.x, uRes.y-gl_FragCoord.y)/uCell;
+  px = 1./uCell.x;
+  o = vec4(uPat==2 ? switches(g) : tiles(g), 1.);
+}`;
+
+const mod = (a, n) => ((a % n) + n) % n;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+class ArchmillPattern extends HTMLElement {
+  static observedAttributes = ['pattern', 'tile', 'speed', 'hold'];
+
+  connectedCallback() {
+    if (!this.canvas) {
+      this.canvas = document.createElement('canvas');
+      this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+      this.attachShadow({ mode: 'open' }).innerHTML =
+        '<style>:host{display:block;position:relative;overflow:hidden;width:100%;height:100%}:host([hidden]){display:none}</style>';
+      this.shadowRoot.append(this.canvas);
+      this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
+      this.canvas.addEventListener('webglcontextrestored', () => { this.initGL(); this.wake(); });
+    }
+    this.setAttribute('aria-hidden', 'true');
+    this.rings = []; this.last = null; this.seen = true; this.moved = 0; this.away = false;
+    if (!this.gl) this.initGL();
+    this.off = new AbortController();
+    const on = { signal: this.off.signal, passive: true };
+    /* listen on the window so copy layered on top never blocks the tiles */
+    addEventListener('pointermove', e => this.point(e), on);
+    addEventListener('click', e => this.click(e), on);
+    document.documentElement.addEventListener('pointerleave', () => this.leave(), on);
+    this.ro = new ResizeObserver(([e]) => {                /* exact device pixels where the browser reports them */
+      const d = e.devicePixelContentBoxSize; this.dev = d && d[0] ? [d[0].inlineSize, d[0].blockSize] : null; this.layout();
+    });
+    try { this.ro.observe(this, { box: 'device-pixel-content-box' }); } catch { this.ro.observe(this); }
+    this.io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.wake(); }); this.io.observe(this);
+    this.layout();
+  }
+  disconnectedCallback() {
+    this.off.abort(); this.ro.disconnect(); this.io.disconnect();
+    cancelAnimationFrame(this.raf); this.raf = 0;
+  }
+  attributeChangedCallback() { if (this.isConnected && this.canvas) { this.cells = null; this.layout(); } }
+
+  num(name, d) { const v = parseFloat(this.getAttribute(name)); return v > 0 ? v : d; }
+
+  initGL() {
+    const gl = this.gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if (!gl) { this.style.background = this.getAttribute('pattern') === '3' ? '#2B3EA7' : '#F5F5F5'; return; }
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    this.u = {}; for (const n of ['uRes', 'uCell', 'uPat', 'uRows', 'uData']) this.u[n] = gl.getUniformLocation(prog, n);
+    gl.uniform1i(this.u.uData, 0); gl.uniform1fv(this.u.uRows, ROWS2);
+  }
+
+  edge(i) { return this.pat === 2 ? Math.floor(i / 5) * 5 + ROWS2[mod(i, 5)] : i; }
+
+  /* pick a column count near the requested tile size that also ends on a whole row */
+  layout() {
+    const w = this.clientWidth, h = this.clientHeight; if (!w || !h) return;
+    const pat = this.pat = Math.min(3, Math.max(1, Math.round(this.num('pattern', 1))));
+    const want = Math.max(2, w / this.num('tile', Math.min(180, Math.max(74, w / 10))));
+    let best = null;
+    for (let c = Math.max(2, Math.floor(want * .8)); c <= Math.ceil(want * 1.25); c++) {
+      const tall = h / (w / c);
+      for (let r = 1; this.edge(r - 1) < tall; r++) {
+        const err = Math.abs(this.edge(r) / tall - 1), score = err * 6 + Math.abs(c / want - 1);
+        if (!best || score < best.score) best = { c, r, err, score, tall };
+      }
+    }
+    const cols = best.c, cell = w / cols, fits = best.err < .05;   /* up to 5% stretch, below what the eye catches */
+    this.cw = cell; this.ch = fits ? h / this.edge(best.r) : cell;
+    let rows = best.r; if (!fits) { rows = 1; while (this.edge(rows) < best.tall) rows++; }
+    if (!this.cells || this.cols !== cols || this.rows !== rows || this.made !== pat) {
+      this.cols = cols; this.rows = rows; this.made = pat; this.rings = []; this.shift = 0; this.last = null; this.build();
+    }
+    /* whole device pixels, doubled on standard screens so edges stay smooth while shapes change size */
+    const dpr = devicePixelRatio || 1, [dw, dh] = this.dev || [Math.round(w * dpr), Math.round(h * dpr)];
+    const up = dpr < 2 && dw * dh * 4 < 16e6 ? 2 : 1;
+    if (this.canvas.width !== dw * up || this.canvas.height !== dh * up) { this.canvas.width = dw * up; this.canvas.height = dh * up; }
+    this.draw(); this.wake();
+    this.grid = { cell, xs: Array.from({ length: cols + 1 }, (_, i) => i * cell), ys: Array.from({ length: rows + 1 }, (_, i) => this.edge(i) * this.ch) };
+    this.dispatchEvent(new CustomEvent('layout', { detail: this.grid }));
+  }
+
+  build() {
+    this.cells = []; this.data = new Float32Array(this.cols * this.rows * 16);
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) {
+      const t = { x, y, cx: x + .5, cy: (this.edge(y) + this.edge(y + 1)) / 2, show: 1,
+        turn: 0, turnV: 0, turnT: 0, k: 0, kV: 0, kT: 0, pop: 1, popV: 0, popT: 1 };
+      if (this.pat === 1) {
+        const c = +P1[y % 8][x % 8]; t.r = [1, 2, 3, 4].map(i => +(i === c)); t.fg = [...BLUE]; t.bg = [...PAPER]; t.show = +(c > 0);
+      } else if (this.pat === 3) {
+        const s = P3[(y % 5) * 5 + x % 5]; t.r = [...s.r]; t.fg = [...s.fg]; t.bg = [...s.bg];
+      } else { t.r = [0, 0, 0, 0]; t.fg = BLUE; t.bg = PAPER; }
+      Object.assign(t.r, { v0: 0, v1: 0, v2: 0, v3: 0 });   /* each radius springs on its own */
+      t.rT = [...t.r]; t.fgT = [...t.fg]; t.bgT = [...t.bg];
+      this.cells.push(t);
+    }
+  }
+  at(x, y) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? null : this.cells[y * this.cols + x]; }
+  find(gx, gy) { let y = 0; while (y < this.rows - 1 && gy >= this.edge(y + 1)) y++; return this.at(Math.floor(gx), y); }
+
+  /* a capsule covers two tiles: both act on the left one */
+  lead(t) { const n = (t.y % 5) * 5 + t.x % 5; return this.pat === 2 && (n === 1 || n === 24) ? this.at(t.x - 1, t.y) : t; }
+
+  /* hover: the tile the pointer enters */
+  touch(t) {
+    if (this.pat === 1) {
+      if (t.show) t.turnT++;
+      else for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = this.at(t.x + x, t.y + y); if (n) n.turnV += 2.4; }
+    } else if (this.pat === 2) { t = this.lead(t); t.kT = 1 - t.kT; }
+    else {
+      const [a, b, c, d] = t.rT;
+      if (a === b && b === c && c === d) {               /* same all round: disc <-> star, square -> disc */
+        t.rT = a > 0 ? [...STAR] : [...DISC];
+        if (t.fgT.every((v, i) => v === t.bgT[i])) t.fgT = [...MID];
+      } else t.rT = [d, a, b, c];                        /* otherwise the corners walk round one step */
+    }
+  }
+  /* click: every tile, as the wave front reaches it */
+  hit(t, ring) {
+    if (ring.home) {
+      t.turnT = Math.ceil(t.turnT / 4) * 4; t.kT = 0;
+      if (this.pat === 3) this.aim(t, 0);
+      return;
+    }
+    t.popV -= 5;
+    if (this.pat === 1) { t.turnT++; t.kT = ring.flip; }
+    else if (this.pat === 2) { if (this.lead(t) === t) t.kT = 1 - t.kT; }
+    else this.aim(t, ring.shift);
+  }
+  aim(t, n) { const s = P3[mod(t.y + n, 5) * 5 + mod(t.x + n * 2, 5)]; t.rT = [...s.r]; t.fgT = [...s.fg]; t.bgT = [...s.bg]; }
+
+  local(e) {
+    const b = this.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    return x < 0 || y < 0 || x >= b.width || y >= b.height ? null : { x: x / this.cw, y: y / this.ch };
+  }
+  point(e) {
+    if (!this.cells || !this.seen || still.matches) return;
+    const p = this.local(e); if (!p) return this.leave();
+    const from = this.last || p, steps = Math.min(60, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) * 4)) || 1;
+    for (let i = 1; i <= steps; i++) {                   /* walk the path so a fast swipe misses nothing */
+      const t = this.find(from.x + (p.x - from.x) * i / steps, from.y + (p.y - from.y) * i / steps), k = t && this.lead(t);
+      if (k && k !== this.over) { this.over = k; this.touch(t); }
+    }
+    this.last = p; this.moved = 0; this.away = true; this.wake();
+  }
+  leave() { if (this.last) { this.last = this.over = null; this.wake(); } }
+  click(e) { if (!this.cells || !this.seen) return; const p = this.local(e); if (p) this.wave(p); }
+  pulse(x = this.clientWidth / 2, y = this.clientHeight / 2) { this.wave({ x: x / this.cw, y: y / this.ch }); }
+  wave(p) {
+    this.flip = this.flip ? 0 : 1; this.shift = (this.shift || 0) + 1;
+    this.rings.push({ ...p, r: -.01, flip: this.flip, shift: this.shift });
+    this.from = p; this.moved = 0; this.away = true; this.wake();
+  }
+
+  wake() { if (!this.raf && this.seen && this.cells) { this.then = performance.now(); this.raf = requestAnimationFrame(n => this.frame(n)); } }
+  frame(now) {
+    this.raf = 0;
+    const dt = Math.min(.05, Math.max(0, (now - this.then) / 1000)); this.then = now;
+    const busy = this.step(dt * this.num('speed', 1));
+    this.draw();
+    if (busy && this.seen) this.raf = requestAnimationFrame(n => this.frame(n));
+  }
+
+  step(dt) {
+    const hold = this.getAttribute('hold') === 'off' ? Infinity : this.num('hold', 3);
+    this.moved += dt;
+    if (this.away && this.moved > hold) {
+      this.away = false; this.flip = 0; this.shift = 0;
+      this.rings.push({ ...(this.last || this.from || { x: this.cols / 2, y: this.rows / 2 }), r: -.01, home: true });
+    }
+    const far = this.cols + this.rows * 1.2;
+    for (const g of this.rings) {
+      const r = g.r + dt * (g.home ? 9 : 13);
+      for (const t of this.cells) { const d = Math.hypot(t.cx - g.x, t.cy - g.y); if (d > g.r && d <= r) this.hit(t, g); }
+      g.r = r;
+    }
+    this.rings = this.rings.filter(g => g.r < far);
+
+    const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, fade = 1 - Math.exp(-dt * 16), snap = still.matches;
+    let busy = this.rings.length > 0 || (this.away && hold < Infinity);
+    const spring = (t, x, v, goal, k, c) => {
+      if (snap) { t[x] = goal; t[v] = 0; return; }
+      for (let i = 0; i < n; i++) { t[v] += ((goal - t[x]) * k - t[v] * c) * h; t[x] += t[v] * h; }
+      if (Math.abs(goal - t[x]) < .0006 && Math.abs(t[v]) < .006) { t[x] = goal; t[v] = 0; } else busy = true;
+    };
+    for (const t of this.cells) {
+      const d = this.last ? Math.hypot(t.cx - this.last.x, t.cy - this.last.y) : 9;
+      t.popT = 1 - .12 * Math.max(0, 1 - d / 1.9) ** 2;
+      spring(t, 'pop', 'popV', t.popT, 210, 19);
+      spring(t, 'turn', 'turnV', t.turnT, 120, 14);
+      spring(t, 'k', 'kV', t.kT, this.pat === 1 ? 60 : 110, this.pat === 1 ? 15.5 : 17);
+      if (this.pat === 3) for (let i = 0; i < 4; i++) spring(t.r, i, 'v' + i, t.rT[i], 110, 15);
+      if (this.pat === 3) for (let i = 0; i < 3; i++) for (const [a, b] of [[t.fg, t.fgT], [t.bg, t.bgT]]) {
+        if (Math.abs(b[i] - a[i]) < .002 || snap) a[i] = b[i]; else { a[i] += (b[i] - a[i]) * fade; busy = true; }
+      }
+    }
+    return busy;
+  }
+
+  draw() {
+    const gl = this.gl; if (!gl || !this.cells) return;
+    let i = 0; const D = this.data;
+    for (const t of this.cells) {
+      D.set(t.r, i); D.set(t.fg, i + 4); D[i + 7] = t.turn % 4; D.set(t.bg, i + 8); D[i + 11] = Math.max(.3, t.pop);
+      D[i + 12] = t.k; D[i + 13] = t.show; i += 16;
+    }
+    const s = this.canvas.width / this.clientWidth || 1;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, this.cols * 4, this.rows, 0, gl.RGBA, gl.FLOAT, D);
+    gl.uniform2f(this.u.uRes, this.canvas.width, this.canvas.height);
+    gl.uniform2f(this.u.uCell, this.cw * s, this.ch * s);
+    gl.uniform1i(this.u.uPat, this.pat);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+customElements.define('archmill-pattern', ArchmillPattern);
+})();
+
+</script></body></html>
