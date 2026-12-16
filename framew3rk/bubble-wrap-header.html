@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrameW3rk bubble wrap header</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#bw{position:relative;width:100%;height:100%;overflow:hidden;background:#17112b}
+#bw canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
+</style></head><body>
+<div id="bw"><canvas role="img" aria-label="Purple bubble wrap. Press a bubble to pop it."></canvas></div>
+<script>
+(() => {
+  const IMG = "";
+  const q = new URLSearchParams(location.search);
+  const LOOKS = { posts: 0, purple: 1 };
+  let look = LOOKS[q.get("look")] ?? 1;
+  const still = q.has("t") ? +q.get("t") : null;            // fixed time, for stills
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const box = document.getElementById("bw"), cv = box.querySelector("canvas");
+  const gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: still !== null });
+  if (!gl) { box.style.background = "linear-gradient(#d098ee,#7a3ed1 48%,#1f0a4a 88%,#000 88%)"; return; }
+
+  const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }`;
+  const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes, uGrid, uPtr; uniform float uTear, uPitch, uT, uLook, uImgR, uHas;
+uniform sampler2D uImg, uPop;
+out vec4 o;
+float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+float f2(vec2 p){ return n2(p)*.66+n2(mat2(1.6,1.2,-1.2,1.6)*p)*.34; }
+float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+vec2 grad(vec2 p){ const float e=.04; return vec2(fbm(p+vec2(e,0))-fbm(p-vec2(e,0)), fbm(p+vec2(0,e))-fbm(p-vec2(0,e)))/(2.*e); }
+vec2 g2(vec2 p){ const float e=.06; return vec2(f2(p+vec2(e,0))-f2(p-vec2(e,0)), f2(p+vec2(0,e))-f2(p-vec2(0,e)))/(2.*e); }
+// a photo studio around the wrap: two long softboxes and a small key, so the plastic gets crisp window highlights
+vec3 studio(vec3 r, vec2 key){
+  float a = r.x*.82+r.y*.57, b = -r.x*.57+r.y*.82;
+  float s1 = smoothstep(.10,.03,abs(a-.42-key.x*.25))*smoothstep(.80,.55,abs(b));
+  float s2 = smoothstep(.07,.02,abs(a+.58-key.x*.2))*smoothstep(.55,.35,abs(b+.15));
+  float k  = smoothstep(.16,.04,length(r.xy-vec2(-.28,.52)-key*.3));
+  float rim= smoothstep(.55,1.,length(r.xy));
+  return vec3(1.)*s1*.9 + vec3(.86,.82,1.)*s2*.7 + vec3(1.)*k*1.15 + mix(vec3(.55,.48,.85),vec3(.30,.11,.92),step(.5,uLook))*rim*.16;
+}
+vec3 under(vec2 px){
+  vec2 uv = px/uRes; float r = uRes.x/uRes.y;
+  if(uLook<.5 && uHas>.5){
+    vec2 c = uv-.5; if(r>uImgR) c.y*=uImgR/r; else c.x*=r/uImgR;
+    c*=.66; c+=vec2(sin(uT*.05)*.035, cos(uT*.04)*.03);
+    vec3 t = texture(uImg, vec2(c.x+.5,.5-c.y)).rgb; return t*t;
+  }
+  float y = clamp(uv.y,0.,1.);
+  vec3 g = mix(vec3(.122,.039,.290), vec3(.478,.243,.820), smoothstep(0.,.58,y));
+  g = mix(g, vec3(.816,.596,.933), smoothstep(.42,1.,y));
+  return g*g;
+}
+// torn edge of the black paper, in units of the paper's own height: a slow wander, bites, then fibre-scale fray
+float tear(float x){ return 1. + (n2(vec2(x*.42,3.))-.5)*.80 + (n2(vec2(x*1.5,9.))-.5)*.40 + (n2(vec2(x*5.1,21.))-.5)*.17; }
+void main(){
+  vec2 px = gl_FragCoord.xy; vec2 p = px/uPitch;
+  // the sheet itself: slow folds that shift the rows and tilt the light
+  vec2 q = p*.16 + vec2(uT*.012,-uT*.008);
+  vec2 fold = g2(q)*1.25;
+  p += fold*.10;
+  // hex grid
+  const float S = .8660254;
+  float row = floor(p.y/S+.5); vec2 best=vec2(0), id=vec2(0); float bd=9.;
+  for(float j=-1.;j<=1.;j++){ float ry=row+j; float off=.5*mod(ry,2.); float cx=floor(p.x-off+.5);
+    vec2 c=vec2(cx+off,ry*S); float d=dot(p-c,p-c); if(d<bd){bd=d;best=c;id=vec2(cx,ry);} }
+  vec2 l = p-best; float R=.455; float d=length(l)/R; vec2 dir=l/max(length(l),1e-4);
+  float rnd=h1(id+7.);
+  vec4 st = texelFetch(uPop, ivec2(mod(id+vec2(4.),uGrid)),0);
+  float pop=st.r, press=st.g;
+  // full bubble: a dome with a flattened top
+  float dd=min(d,.995);
+  float slope = pow(dd,1.5)/sqrt(1.10-dd*dd)*.80*(1.-press*.5);
+  vec2 full = dir*slope + g2(l*2.6+rnd*17.)*(.10+.16*rnd);
+  // popped bubble: a flat skin with creases running to the weld
+  float ang=atan(l.y,l.x);
+  float fan = ang*(2.+floor(rnd*3.))+rnd*20.+n2(l*3.+rnd*9.)*2.4;
+  vec2 cr = g2(l*1.9+rnd*23.)*.85 + vec2(-dir.y,dir.x)*sin(fan)*.42*smoothstep(.15,.75,dd) - dir*.30*smoothstep(.55,.9,dd);
+  vec2 flat_= cr*smoothstep(1.02,.82,d);
+  float inb = smoothstep(1.015,.975,d);
+  vec2 film = g2(p*1.7+11.)*.16;      // skin between the bubbles
+  vec2 g = mix(film, mix(full,flat_,pop), inb) + fold*.34;
+  vec3 n = normalize(vec3(g,1.));
+  vec3 r = reflect(vec3(0,0,-1.),n);
+  vec2 key = (uPtr-.5)*2.;
+  // what shows through: a full bubble is a lens, a popped one only wobbles the picture
+  vec2 lens = inb*(1.-pop)*(-l*.30 + dir*pow(dd,6.)*.10) - inb*pop*cr*.05 - fold*.02;
+  vec2 at = px + lens*uPitch;
+  vec2 ca = dir*pow(dd,4.)*inb*(1.-pop)*.022*uPitch;
+  vec3 c = vec3(under(at+ca).r, under(at).g, under(at-ca).b);
+  float foil = step(.5,uLook);
+  vec3 base = c;
+  float shade = mix(1., mix(.80+.34*dot(n.xy,normalize(vec2(-.5,.8))), mix(.86,.80+.45*dot(n.xy,normalize(vec2(-.5,.8))),foil), pop), inb);
+  c *= shade*(1.-.10*(1.-inb)) ;
+  c *= 1.-.55*smoothstep(.74,.99,d)*inb*(1.-pop*.6);              // dark edge where the wall turns down
+  c *= 1.-.30*smoothstep(1.16,1.0,d)*(1.-inb);                       // contact shadow
+  c += mix(vec3(.75,.72,.9),vec3(.42,.20,.95),foil)*(.012+.05*fbm(p*3.))*(1.-inb)*(1.-foil*.85);  // milky film
+  c += mix(vec3(1.),vec3(.62,.42,1.),foil)*.16*smoothstep(.035,.0,abs(d-1.02));                 // weld line
+  vec3 s = studio(r,key*.5);
+  float fres = .55+.9*pow(1.-n.z,2.);
+  c += s*fres*mix(.62,.95,foil)*mix(1.,.55,pop)*mix(mix(.35,.30,foil),1.,inb);
+  if(uLook>.5) c += base*1.1*smoothstep(.45,.95,d)*inb*(1.-pop)*smoothstep(-.1,.9,dot(dir,normalize(vec2(.45,-.9)))); // light gathered on the far wall
+  if(uLook>9.) c += vec3(.13,.06,.80)*pow(1.-n.z,1.5)*inb*1.5*(.4+.6*smoothstep(-.6,.9,dot(dir,normalize(vec2(-.4,.9)))));
+  // press ring of light, right as a bubble goes
+  c += vec3(.82,1.,.1)*st.b*smoothstep(1.35,.9,d)*.55;
+  c = c/(1.+max(max(c.r,c.g),c.b)*.12);
+  o = vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);
+  c = pow(clamp(c,0.,1.),vec3(.5));
+  // the paper lies over the wrap: shadow thrown up onto the bubbles, bent a little by their relief
+  vec2 t = px/uTear;
+  float e = tear(t.x), up = t.y-n.y*.10*inb;
+  float soft = 0.; for(int i=-2;i<=2;i++) soft += tear(t.x+float(i)*.16)*.2;
+  float gap = max(0., up-soft);
+  c *= 1.-.46*exp(-gap*gap*5.5)-.18*exp(-gap*1.8);
+  c *= 1.-.55*exp(-max(0.,t.y-e)*16.);
+  // the paper: a frayed lip where the sheet split, then flat black
+  float fray = (n2(vec2(t.x*17.,t.y*9.))-.5)*.075 + (n2(vec2(t.x*46.,t.y*30.))-.5)*.05;
+  float top = e+fray, aa = 1.1/uTear;
+  float lip = .05+.20*pow(n2(vec2(t.x*1.9,40.)),1.6)+.07*n2(vec2(t.x*9.,52.));
+  float core = top-lip+(n2(vec2(t.x*24.,t.y*24.))-.5)*.07;
+  float fib = n2(vec2(t.x*30.+t.y*14.,t.y*52.))*.55+n2(px*.55)*.45;
+  vec3 torn = vec3(.175,.170,.185)*(.45+.85*fib)*mix(.65,1.15,smoothstep(core,top,t.y));
+  vec3 sheet = mix(vec3(0.), torn, smoothstep(core-.02,core+.02,t.y));
+  o.rgb = mix(sheet, c, smoothstep(top-aa,top+aa,t.y));
+}`;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, "a"); gl.vertexAttribPointer(gl.getAttribLocation(pr, "a"), 2, gl.FLOAT, false, 0, 0);
+  const U = {}; for (const k of ["uRes", "uGrid", "uPtr", "uTear", "uPitch", "uT", "uLook", "uImgR", "uHas", "uImg", "uPop"]) U[k] = gl.getUniformLocation(pr, k);
+
+  // one texel per bubble: popped, pressed, flash
+  const GW = 64, GH = 32, N = GW * GH;
+  const pop = new Float32Array(N), goal = new Uint8Array(N), back = new Float32Array(N), press = new Float32Array(N), flash = new Float32Array(N), px = new Uint8Array(N * 4);
+  const tex = (u) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); return t; };
+  tex(0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([40, 20, 90, 255]));
+  tex(1); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uPop, 1); gl.uniform2f(U.uGrid, GW, GH);
+  let has = 0, ratio = 3;
+  const im = new Image(); im.crossOrigin = "anonymous";
+  im.onload = () => { gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.MIRRORED_REPEAT); has = 1; ratio = im.width / im.height; kick(); };
+  if (!look) im.src = IMG;
+
+  let W = 0, H = 0, dpr = 1, pitch = 60, tear = 50; // tear: average height of the paper strip
+  const size = () => { dpr = Math.min(Math.max(devicePixelRatio || 1, 1.5), 2); W = box.clientWidth; H = box.clientHeight; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); pitch = (W < 700 ? 30 : Math.min(74, Math.max(44, W / 25))); tear = Math.min(54, Math.max(24, H * .125)); gl.viewport(0, 0, cv.width, cv.height); kick(); };
+
+  // the folds move the bubbles a little, so a pointer position is matched to the nearest bubble with the same small warp ignored
+  const cell = (x, y) => { const u = x / pitch, v = (H - y) / pitch, S = .8660254, row = Math.round(v / S); let b = null, bd = 9; for (let j = row - 1; j <= row + 1; j++) { const off = .5 * (((j % 2) + 2) % 2), cx = Math.round(u - off), d = (u - cx - off) ** 2 + (v - j * S) ** 2; if (d < bd) { bd = d; b = [cx, j]; } } return ((b[0] + 4 + GW) % GW) + ((b[1] + 4 + GH) % GH) * GW; };
+  let now = 0, ac = null, sound = false;
+  const tick = (v) => { if (!sound) return; ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(520 + Math.random() * 260, t); o.frequency.exponentialRampToValueAtTime(90, t + .05); g.gain.setValueAtTime(.16 * v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .075); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08); };
+  const burst = (i, vol = 1) => { if (goal[i]) return; goal[i] = 1; flash[i] = 1; back[i] = now + 5 + Math.random() * 5; tick(vol); };
+  let down = false, over = -1, ptr = [.5, .5], aim = [.5, .5], lastTouch = -9;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener("pointerdown", (e) => { down = true; const [x, y] = pos(e); if (H - y < tear) return; lastTouch = now; burst(cell(x, y)); kick(); });
+  addEventListener("pointerup", () => (down = false)); cv.addEventListener("pointercancel", () => (down = false));
+  cv.addEventListener("pointermove", (e) => { const [x, y] = pos(e); aim = [x / W, 1 - y / H]; over = cell(x, y); if (down) { lastTouch = now; burst(over); } kick(); });
+  cv.addEventListener("pointerleave", () => { over = -1; aim = [.5, .5]; });
+
+  let seen = true, raf = 0, prev = 0, idle = 1.5;
+  const draw = (t) => {
+    const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t; now += dt;
+    if (still === null && !reduce && now > idle && now - lastTouch > 4) { // left alone, the wrap pops one now and then
+      idle = now + .5 + Math.random() * 1.3; burst(cell(Math.random() * W, Math.random() * H), 0);
+    }
+    for (let i = 0; i < N; i++) {
+      if (goal[i] && now > back[i]) goal[i] = 0;
+      pop[i] += ((goal[i] ? 1 : 0) - pop[i]) * Math.min(1, dt * (goal[i] ? 34 : 2.2));
+      press[i] += ((i === over ? 1 : 0) - press[i]) * Math.min(1, dt * 14);
+      flash[i] = Math.max(0, flash[i] - dt * 5);
+      px[i * 4] = pop[i] * 255; px[i * 4 + 1] = press[i] * 255; px[i * 4 + 2] = flash[i] * 255;
+    }
+    ptr[0] += (aim[0] - ptr[0]) * Math.min(1, dt * 5); ptr[1] += (aim[1] - ptr[1]) * Math.min(1, dt * 5);
+    gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uPtr, ptr[0], ptr[1]); gl.uniform1f(U.uPitch, pitch * dpr); gl.uniform1f(U.uTear, tear * dpr);
+    gl.uniform1f(U.uT, still !== null ? still : reduce ? 4 : now); gl.uniform1f(U.uLook, look); gl.uniform1f(U.uImgR, ratio); gl.uniform1f(U.uHas, has);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (has || look) { try { window.top.postMessage({ fslPainted: true }, "*"); } catch (e) {} }
+  };
+  const loop = (t) => { raf = 0; draw(t); if (seen && !document.hidden) raf = requestAnimationFrame(loop); };
+  function kick() { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(loop); }
+  new IntersectionObserver((es) => { seen = es[0].isIntersecting; prev = performance.now(); kick(); }).observe(box);
+  document.addEventListener("visibilitychange", kick);
+  new ResizeObserver(size).observe(box); size();
+  window.bubbleWrap = { look: (n) => { look = LOOKS[n] ?? 1; kick(); }, sound: (v) => (sound = v), pop: (x, y) => burst(cell(x * W, y * H), 0), settle: () => { for (let i = 0; i < N; i++) if (goal[i]) { pop[i] = 1; flash[i] = 0; } } };
+})();
+</script></body></html>
