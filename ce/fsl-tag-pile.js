@@ -88,7 +88,7 @@
 `;
 
   class FslTagPile extends HTMLElement {
-    static get observedAttributes() { return ["tags", "selected", "hint", "shake", "theme", "gravity", "src", "pile-height", "columns"]; }
+    static get observedAttributes() { return ["tags", "selected", "hint", "shake", "theme", "gravity", "src", "pile-height", "columns", "hide"]; }
     constructor() {
       super();
       this.attachShadow({ mode: "open" });
@@ -105,7 +105,21 @@
     attributeChangedCallback(n, o, v) {
       if (o === v) return;
       if (n === "selected") { if (String(v || "") === this.selected.join(", ")) return; this.sel = new Set(String(v || "").split(",").map((s) => s.trim()).filter(Boolean)); this._sync(); return; }
+      // hide = comma-separated study slugs left out of the results and the tag counts (set by the page once the CMS has answered)
+      if (n === "hide") { this._recount(); if (this.sel.size) this._results(); return; }
       this._schedule();
+    }
+    get _entries() {
+      const off = new Set(String(this.getAttribute("hide") || "").split(",").map((x) => x.trim()).filter(Boolean));
+      return ((this._data || {}).entries || []).filter((e) => !off.has(e.slug));
+    }
+    _recount() {
+      if (!this._data) return;
+      const list = this._entries;
+      this.shadowRoot.querySelectorAll("button.tag[data-tag]").forEach((b) => {
+        const n = list.filter((e) => (e.tags || []).includes(b.dataset.tag)).length, s = b.querySelector("small");
+        if (s && n) s.textContent = n;
+      });
     }
     async _load() {
       const src = this.getAttribute("src");
@@ -123,7 +137,7 @@
       const box = this.shadowRoot.querySelector(".res"); if (!box || !this._data) return;
       if (!this.sel.size) { box.innerHTML = `<div class="empty">${esc(EMPTY)}</div>`; return; }
       const rank = { Featured: 0, Recent: 1, All: 2 };
-      const list = this._data.entries.filter((e) => (e.tags || []).some((t) => this.sel.has(t)))
+      const list = this._entries.filter((e) => (e.tags || []).some((t) => this.sel.has(t)))
         .sort((a, b) => (rank[a.place] ?? 2) - (rank[b.place] ?? 2) || a.order - b.order);
       const col = (n) => (this.tags.find((t) => t.name === n) || {}).color;
       const sub = (e) => [e.client && e.client.toLowerCase() !== String(e.name).toLowerCase() ? e.client : "", e.industry].filter(Boolean).join(" \u00b7 ");
@@ -172,7 +186,9 @@
     }
     _schedule() { if (this._q) return; this._q = true; requestAnimationFrame(() => { this._q = false; if (this.isConnected) this._render(); }); }
     get tags() {
-      if (this._data) return this._data.tags.map((t, i) => ({ name: t.name, count: t.count || 1, color: t.color || PALETTE[i % PALETTE.length] }));
+      const left = this._data && this.getAttribute("hide") ? this._entries : null;
+      const n = (t) => (left && left.filter((e) => (e.tags || []).includes(t.name)).length) || t.count || 1;
+      if (this._data) return this._data.tags.map((t, i) => ({ name: t.name, count: n(t), color: t.color || PALETTE[i % PALETTE.length] }));
       const raw = this.getAttribute("tags") || "";
       let list = [];
       try { list = JSON.parse(raw); } catch { list = raw.split(",").map((n) => ({ name: n.trim() })).filter((t) => t.name); }
