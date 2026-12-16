@@ -106,7 +106,7 @@ const WORK=[
 ["Tamagato","Game Design","16f73c_ff89b3ae2efc44efa4ebd7eeead371bc~mv2.png","tamagato"],
 ["DJ Simulator","Art Direction","16f73c_13ab15940eff4c3dbb88fd11f08cac39~mv2.jpg","dj-simulator"],
 ["Exo GP","Game Brand","16f73c_f0630fbca5a94b21b64df9ab6510f71e~mv2.jpg","exo-gp"],
-["FrameW3rk","Branding","16f73c_9a172f8c603540c086632db92d703d6b~mv2.jpg","framew3rk"],
+["Framew3rk","Branding","16f73c_9a172f8c603540c086632db92d703d6b~mv2.jpg","framew3rk"],
 ["Girls Running Shit","Branding","16f73c_1ca1f5fca8d84aa9bc2d4ebd4596f876~mv2.jpg","girls-running-shit"],
 ["SetSet","Card Game","16f73c_12037dd0f6a046a9beb8bd4330dadb8d~mv2.jpg","setset"],
 ["Interleave","Brand Identity","16f73c_126531a4003e4359b0cd8c580aaca98e~mv2.jpg","interleave"],

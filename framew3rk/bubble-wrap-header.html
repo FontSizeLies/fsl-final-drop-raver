@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FrameW3rk bubble wrap header</title>
+<title>Framew3rk bubble wrap header</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #bw{position:relative;width:100%;height:100%;overflow:hidden;background:#17112b}
@@ -150,8 +150,8 @@ void main(){
   im.onload = () => { gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.MIRRORED_REPEAT); has = 1; ratio = im.width / im.height; kick(); };
   if (!look) im.src = IMG;
 
-  let W = 0, H = 0, dpr = 1, pitch = 60, tear = 50; // tear: average height of the paper strip
-  const size = () => { dpr = Math.min(Math.max(devicePixelRatio || 1, 1.5), 2); W = box.clientWidth; H = box.clientHeight; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); pitch = (W < 700 ? 30 : Math.min(74, Math.max(44, W / 25))); tear = Math.min(54, Math.max(24, H * .125)); gl.viewport(0, 0, cv.width, cv.height); kick(); };
+  let small = false, painted = false, W = 0, H = 0, dpr = 1, pitch = 60, tear = 50; // tear: average height of the paper strip
+  const size = () => { small = matchMedia("(max-width: 1000px), (hover: none)").matches; dpr = small ? 1.5 : Math.min(Math.max(devicePixelRatio || 1, 1.5), 2); W = box.clientWidth; H = box.clientHeight; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); pitch = (W < 700 ? 30 : Math.min(74, Math.max(44, W / 25))); tear = Math.min(54, Math.max(24, H * .125)); gl.viewport(0, 0, cv.width, cv.height); kick(); };
 
   // the folds move the bubbles a little, so a pointer position is matched to the nearest bubble with the same small warp ignored
   const cell = (x, y) => { const u = x / pitch, v = (H - y) / pitch, S = .8660254, row = Math.round(v / S); let b = null, bd = 9; for (let j = row - 1; j <= row + 1; j++) { const off = .5 * (((j % 2) + 2) % 2), cx = Math.round(u - off), d = (u - cx - off) ** 2 + (v - j * S) ** 2; if (d < bd) { bd = d; b = [cx, j]; } } return ((b[0] + 4 + GW) % GW) + ((b[1] + 4 + GH) % GH) * GW; };
@@ -183,9 +183,10 @@ void main(){
     gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uPtr, ptr[0], ptr[1]); gl.uniform1f(U.uPitch, pitch * dpr); gl.uniform1f(U.uTear, tear * dpr); gl.uniform3f(U.uTop, TOP[0], TOP[1], TOP[2]);
     gl.uniform1f(U.uT, still !== null ? still : reduce ? 4 : now); gl.uniform1f(U.uLook, look); gl.uniform1f(U.uImgR, ratio); gl.uniform1f(U.uHas, has);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (has || look) { try { window.top.postMessage({ fslPainted: true }, "*"); } catch (e) {} }
+    if (!painted && (has || look)) { painted = true; try { window.top.postMessage({ fslPainted: true }, "*"); } catch (e) {} }
   };
-  const loop = (t) => { raf = 0; draw(t); if (seen && !document.hidden) raf = requestAnimationFrame(loop); };
+  const loop = (t) => { raf = 0; if (!small || t - prev > 30) draw(t); // phones draw at 30 a second
+    if (seen && !document.hidden) raf = requestAnimationFrame(loop); };
   function kick() { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(loop); }
   new IntersectionObserver((es) => { seen = es[0].isIntersecting; prev = performance.now(); kick(); }).observe(box);
   document.addEventListener("visibilitychange", kick);
