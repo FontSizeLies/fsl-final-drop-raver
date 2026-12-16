@@ -127,7 +127,7 @@
       if (this._src === src && this._data) return;
       try {
         const r = await fetch(src, { cache: "no-cache" }); const d = await r.json();
-        this._src = src; this._data = { tags: d.tags || [], entries: d.entries || [] };
+        this._src = src; this._data = { tags: d.tags || [], entries: (d.entries || []).map((e) => (e.slug === "framew3rk" ? { ...e, name: "Framew3rk" } : e)) };
         if (!customElements.get("fsl-tall-card") && !document.querySelector("script[data-fsl-card]")) {
           const s = document.createElement("script"); s.dataset.fslCard = ""; s.src = CARD; document.head.appendChild(s);
         }
