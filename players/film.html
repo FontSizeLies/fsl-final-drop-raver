@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film</title>
+<!-- A silent looping film that fills its frame, for the Feature 1 slot. Plays the web-ready upload as is (Wix Media, /file).
+     Hover or tap for sound. Nothing but the poster loads until the frame is on screen.
+     ?v=<Wix video id>&p=<Wix poster id>&label=<text for screen readers> -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+button{position:absolute;right:22px;bottom:22px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}
+button:focus-visible{outline:3px solid #d2ff02;outline-offset:3px}
+svg{width:20px;height:20px}
+.on .off,.loud{display:none}.on .loud{display:block}
+@media(max-width:600px){button{right:12px;bottom:12px}}
+</style></head><body>
+<video playsinline muted loop preload="none"></video>
+<button type="button" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="off" d="M17 9.5l5 5m0-5l-5 5"/><path class="loud" d="M17 8.5a5 5 0 010 7M19.5 6a9 9 0 010 12"/></svg></button>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), id = q.get("v") || "", poster = q.get("p") || "", label = q.get("label") || "Film";
+  const v = document.querySelector("video"), b = document.querySelector("button");
+  v.setAttribute("aria-label", label);
+  if (/^[\w~.-]+$/.test(poster)) v.poster = "https://static.wixstatic.com/media/" + poster + "/v1/fill/w_1600,h_900,al_c,q_80,enc_auto/" + poster;
+  if (!/^\w+$/.test(id)) return;
+  const base = "https://video.wixstatic.com/video/" + id, sources = [base + "/file?.mp4", base + "/1080p/mp4/file.mp4", base + "/720p/mp4/file.mp4"];
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let n = 0, seen = false, held = still;
+  const play = () => { if (!v.src) v.src = sources[n]; v.play().catch(() => { if (!v.muted) { sound(false); v.play().catch(() => {}); } }); };
+  const sound = (on) => { v.muted = !on; document.body.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); };
+  v.addEventListener("error", () => { if (++n < sources.length) { v.src = sources[n]; if (seen && !held) play(); } });
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; if (seen) { if (!held) play(); } else { v.pause(); sound(false); } }, { threshold: 0.05 }).observe(v);
+  // mouse: sound while hovering, where the browser allows it; touch and keyboard: tap the film or the button
+  document.documentElement.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse" && !held) { sound(true); play(); } });
+  document.documentElement.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") sound(false); });
+  const toggle = () => { if (held) { held = false; sound(true); } else sound(v.muted); play(); };
+  b.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+  v.addEventListener("click", toggle);
+})();
+</script></body></html>
