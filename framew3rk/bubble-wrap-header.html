@@ -12,18 +12,20 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
   const IMG = "";
   const q = new URLSearchParams(location.search);
   const LOOKS = { posts: 0, purple: 1 };
+  const top_ = /^[0-9a-f]{6}$/i.test(q.get("top") || "") ? q.get("top") : "F6F5F5"; // white sheet: the colour of the section above
+  const TOP = [0, 2, 4].map((i) => parseInt(top_.slice(i, i + 2), 16) / 255);
   let look = LOOKS[q.get("look")] ?? 1;
   const still = q.has("t") ? +q.get("t") : null;            // fixed time, for stills
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const box = document.getElementById("bw"), cv = box.querySelector("canvas");
   const gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: still !== null });
-  if (!gl) { box.style.background = "linear-gradient(#d098ee,#7a3ed1 48%,#1f0a4a 88%,#000 88%)"; return; }
+  if (!gl) { box.style.background = "linear-gradient(#f6f5f5 6%,#d098ee 6%,#7a3ed1 48%,#1f0a4a 88%,#000 88%)"; return; }
 
   const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }`;
   const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes, uGrid, uPtr; uniform float uTear, uPitch, uT, uLook, uImgR, uHas;
+uniform vec2 uRes, uGrid, uPtr; uniform vec3 uTop; uniform float uTear, uPitch, uT, uLook, uImgR, uHas;
 uniform sampler2D uImg, uPop;
 out vec4 o;
 float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -56,6 +58,22 @@ vec3 under(vec2 px){
 }
 // torn edge of the black paper, in units of the paper's own height: a slow wander, bites, then fibre-scale fray
 float tear(float x){ return 1. + (n2(vec2(x*.42,3.))-.5)*.80 + (n2(vec2(x*1.5,9.))-.5)*.40 + (n2(vec2(x*5.1,21.))-.5)*.17; }
+// one torn sheet, t measured up from its straight side; k narrows the fray to match the other sheet, g is the fibre tone
+void sheet(vec2 t, vec3 n, float inb, float k, float g, vec3 face){
+  float up = t.y-n.y*.10*inb, soft = 0.; for(int i=-2;i<=2;i++) soft += tear(t.x+float(i)*.16)*.2;
+  float e = tear(t.x), gap = max(0., up-soft);
+  o.rgb *= 1.-.46*exp(-gap*gap*5.5*k)-.18*exp(-gap*1.8*k);      // soft shadow on the bubbles, bent a little by their relief
+  o.rgb *= 1.-.55*exp(-max(0.,t.y-e)*16.*k);                    // contact line
+  float fray = (n2(vec2(t.x*17.,t.y*9.))-.5)*.075 + (n2(vec2(t.x*46.,t.y*30.))-.5)*.05;
+  float top = e+fray/k, aa = 1.1/uTear/k;
+  float lip = (.05+.20*pow(n2(vec2(t.x*1.9,40.)),1.6)+.07*n2(vec2(t.x*9.,52.)))/k;
+  float core = top-lip+(n2(vec2(t.x*24.,t.y*24.))-.5)*.07/k;
+  float fib = n2(vec2(t.x*30.+t.y*14.,t.y*52.))*.55+n2(gl_FragCoord.xy*.55)*.45;
+  vec3 torn = g<.5 ? vec3(g,g*.97,g*1.06)*(.45+.85*fib)*mix(.65,1.15,smoothstep(core,top,t.y))
+                   : mix(vec3(.80,.79,.82),vec3(.97),fib)*mix(1.,.93,smoothstep(core,top,t.y));
+  vec3 p = mix(face, torn, smoothstep(core-.02,core+.02,t.y));
+  o.rgb = mix(p, o.rgb, smoothstep(top-aa,top+aa,t.y));
+}
 void main(){
   vec2 px = gl_FragCoord.xy; vec2 p = px/uPitch;
   // the sheet itself: slow folds that shift the rows and tilt the light
@@ -109,28 +127,16 @@ void main(){
   c = c/(1.+max(max(c.r,c.g),c.b)*.12);
   o = vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);
   c = pow(clamp(c,0.,1.),vec3(.5));
-  // the paper lies over the wrap: shadow thrown up onto the bubbles, bent a little by their relief
-  vec2 t = px/uTear;
-  float e = tear(t.x), up = t.y-n.y*.10*inb;
-  float soft = 0.; for(int i=-2;i<=2;i++) soft += tear(t.x+float(i)*.16)*.2;
-  float gap = max(0., up-soft);
-  c *= 1.-.46*exp(-gap*gap*5.5)-.18*exp(-gap*1.8);
-  c *= 1.-.55*exp(-max(0.,t.y-e)*16.);
-  // the paper: a frayed lip where the sheet split, then flat black
-  float fray = (n2(vec2(t.x*17.,t.y*9.))-.5)*.075 + (n2(vec2(t.x*46.,t.y*30.))-.5)*.05;
-  float top = e+fray, aa = 1.1/uTear;
-  float lip = .05+.20*pow(n2(vec2(t.x*1.9,40.)),1.6)+.07*n2(vec2(t.x*9.,52.));
-  float core = top-lip+(n2(vec2(t.x*24.,t.y*24.))-.5)*.07;
-  float fib = n2(vec2(t.x*30.+t.y*14.,t.y*52.))*.55+n2(px*.55)*.45;
-  vec3 torn = vec3(.175,.170,.185)*(.45+.85*fib)*mix(.65,1.15,smoothstep(core,top,t.y));
-  vec3 sheet = mix(vec3(0.), torn, smoothstep(core-.02,core+.02,t.y));
-  o.rgb = mix(sheet, c, smoothstep(top-aa,top+aa,t.y));
+  // two sheets lie over the wrap: black along the bottom, white along the top at half the height
+  o.rgb = c;
+  sheet(px/uTear, n, inb, 1., .175, vec3(0.));
+  sheet(vec2(px.x+uTear*31.7, uRes.y-px.y)/(uTear*.5)*vec2(.62,1.), vec3(n.x,-n.y,n.z), inb, .62, .78, uTop);
 }`;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, "a"); gl.vertexAttribPointer(gl.getAttribLocation(pr, "a"), 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const k of ["uRes", "uGrid", "uPtr", "uTear", "uPitch", "uT", "uLook", "uImgR", "uHas", "uImg", "uPop"]) U[k] = gl.getUniformLocation(pr, k);
+  const U = {}; for (const k of ["uRes", "uGrid", "uPtr", "uTop", "uTear", "uPitch", "uT", "uLook", "uImgR", "uHas", "uImg", "uPop"]) U[k] = gl.getUniformLocation(pr, k);
 
   // one texel per bubble: popped, pressed, flash
   const GW = 64, GH = 32, N = GW * GH;
@@ -154,7 +160,7 @@ void main(){
   const burst = (i, vol = 1) => { if (goal[i]) return; goal[i] = 1; flash[i] = 1; back[i] = now + 5 + Math.random() * 5; tick(vol); };
   let down = false, over = -1, ptr = [.5, .5], aim = [.5, .5], lastTouch = -9;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.addEventListener("pointerdown", (e) => { down = true; const [x, y] = pos(e); if (H - y < tear) return; lastTouch = now; burst(cell(x, y)); kick(); });
+  cv.addEventListener("pointerdown", (e) => { down = true; const [x, y] = pos(e); if (H - y < tear || y < tear * .5) return; lastTouch = now; burst(cell(x, y)); kick(); });
   addEventListener("pointerup", () => (down = false)); cv.addEventListener("pointercancel", () => (down = false));
   cv.addEventListener("pointermove", (e) => { const [x, y] = pos(e); aim = [x / W, 1 - y / H]; over = cell(x, y); if (down) { lastTouch = now; burst(over); } kick(); });
   cv.addEventListener("pointerleave", () => { over = -1; aim = [.5, .5]; });
@@ -174,7 +180,7 @@ void main(){
     }
     ptr[0] += (aim[0] - ptr[0]) * Math.min(1, dt * 5); ptr[1] += (aim[1] - ptr[1]) * Math.min(1, dt * 5);
     gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uPtr, ptr[0], ptr[1]); gl.uniform1f(U.uPitch, pitch * dpr); gl.uniform1f(U.uTear, tear * dpr);
+    gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uPtr, ptr[0], ptr[1]); gl.uniform1f(U.uPitch, pitch * dpr); gl.uniform1f(U.uTear, tear * dpr); gl.uniform3f(U.uTop, TOP[0], TOP[1], TOP[2]);
     gl.uniform1f(U.uT, still !== null ? still : reduce ? 4 : now); gl.uniform1f(U.uLook, look); gl.uniform1f(U.uImgR, ratio); gl.uniform1f(U.uHas, has);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (has || look) { try { window.top.postMessage({ fslPainted: true }, "*"); } catch (e) {} }
