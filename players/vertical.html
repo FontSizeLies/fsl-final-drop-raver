@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vertical video</title>
+<!-- One vertical (9:16) video for a narrow slot: hover previews it silently, a press plays it with sound.
+     ?v=<Wix video id>&p=<Wix poster id>&bg=<RRGGBB>&label=<text for screen readers> -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fff}
+body{display:grid;place-items:center}
+.box{position:relative;height:100vh;max-width:100vw;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#06070c;isolation:isolate}
+@supports not (aspect-ratio:1){.box{width:56.25vh}}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+button{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:linear-gradient(0deg,rgba(0,0,0,.28),transparent 40%);cursor:pointer;display:grid;place-items:center}
+button span{width:76px;height:76px;border-radius:50%;background:#d2ff02;color:#000;display:grid;place-items:center;transition:transform .35s cubic-bezier(.2,.7,.1,1)}
+button:hover span{transform:scale(1.08)}
+button:focus-visible{outline:3px solid #d2ff02;outline-offset:-6px}
+svg{width:26px;height:26px;margin-left:4px}
+.on button{display:none}
+@media(prefers-reduced-motion:reduce){button span{transition:none}}
+</style></head><body>
+<div class="box"><video playsinline muted loop preload="none"></video><button type="button"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg></span></button></div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), id = q.get("v") || "", poster = q.get("p") || "", bg = q.get("bg") || "";
+  const box = document.querySelector(".box"), v = box.querySelector("video"), b = box.querySelector("button");
+  if (/^[0-9a-f]{6}$/i.test(bg)) document.documentElement.style.background = document.body.style.background = "#" + bg;
+  b.setAttribute("aria-label", "Play " + (q.get("label") || "video"));
+  const done = () => { try { window.top.postMessage({ fslPainted: true }, "*"); } catch (e) {} };
+  if (/^[\w~.-]+$/.test(poster)) { v.poster = "https://static.wixstatic.com/media/" + poster + "/v1/fit/w_1080,h_1920,q_85/" + poster; const i = new Image(); i.onload = i.onerror = done; i.src = v.poster; } else done();
+  if (!/^\w+$/.test(id)) return;
+  const src = (r) => `https://video.wixstatic.com/video/${id}/${r}/mp4/file.mp4`;
+  const load = () => { if (!v.src) v.src = src("1080p"); };
+  v.addEventListener("error", () => { if (v.src.includes("1080p")) { v.src = src("720p"); if (box.classList.contains("on")) v.play().catch(() => {}); } });
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse" || still || box.classList.contains("on")) return; load(); v.muted = true; v.play().catch(() => {}); });
+  box.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !box.classList.contains("on")) v.pause(); });
+  b.addEventListener("click", () => { load(); box.classList.add("on"); v.loop = false; v.controls = true; v.muted = false; v.currentTime = 0; v.play().catch(() => {}); v.focus(); });
+  v.addEventListener("ended", () => { box.classList.remove("on"); v.controls = false; v.muted = true; v.loop = true; v.removeAttribute("src"); v.load(); });
+})();
+</script></body></html>
