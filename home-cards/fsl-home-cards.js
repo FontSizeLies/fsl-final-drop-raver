@@ -132,6 +132,7 @@ if(!document.querySelector('link[data-fsl-poppins]')){const l=document.createEle
 const sh=this.attachShadow({mode:'open'});
 sh.innerHTML='<style>'+CSS+'</style><div class="root">'+HTML+'</div>';
 const root=sh.querySelector('.root'),$=id=>sh.getElementById(id);
+self.style.flex='0 0 auto';self.style.maxWidth='none';self.classList.add('fsl-pagebg','fsl-pagebg-000000');
 const fit=()=>{self.style.marginLeft='0';self.style.width='';const vw=document.documentElement.clientWidth,r=self.getBoundingClientRect();if(Math.abs(r.left)>1||Math.abs(r.width-vw)>1){self.style.width=vw+'px';self.style.marginLeft=(-r.left)+'px'}};
 fit();addEventListener('resize',fit);setTimeout(fit,400);setTimeout(fit,1500);
 /* ---------- build ---------- */
