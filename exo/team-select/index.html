@@ -17,7 +17,7 @@ body{position:relative}
 #grid{position:absolute;inset:-60px;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:60px 60px}
 #vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 40%,rgba(0,0,0,.75) 100%)}
 #car{position:absolute;inset:0;perspective:1800px;perspective-origin:50% 40%}
-.card{position:absolute;left:0;top:0;width:600px;height:745px;transform-style:preserve-3d;will-change:transform}
+.card{position:absolute;left:0;top:0;width:600px;height:745px;backface-visibility:hidden} /* flat card: no preserve-3d, so each card rasterizes as one layer at screen size */
 .inner{position:absolute;left:0;top:0;width:1384px;height:1718px;transform:scale(.43353);transform-origin:0 0;overflow:hidden;border-radius:40px;isolation:isolate}
 .inner img,.inner canvas,.inner .ab{position:absolute;display:block}
 .st{background-repeat:repeat-y;background-size:100% auto}
