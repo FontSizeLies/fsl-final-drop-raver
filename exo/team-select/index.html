@@ -21,9 +21,9 @@ body{position:relative}
 .inner{position:absolute;left:0;top:0;width:1384px;height:1718px;transform:scale(.43353);transform-origin:0 0;overflow:hidden;border-radius:40px;isolation:isolate}
 .inner img,.inner canvas,.inner .ab{position:absolute;display:block}
 .st{background-repeat:repeat-y;background-size:100% auto}
-.scan{inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 2px,transparent 2px 7px);mix-blend-mode:overlay}
-.sweep{top:-20%;height:140%;width:420px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);transform:skewX(-24deg);mix-blend-mode:screen}
-.gb{backdrop-filter:blur(22px) saturate(1.15);-webkit-backdrop-filter:blur(22px) saturate(1.15);-webkit-mask-size:100% 100%;mask-size:100% 100%}
+.scan{inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 2px,transparent 2px 7px)}
+.sweep{top:-20%;height:140%;width:420px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1),transparent);transform:skewX(-24deg)}
+.gb{background:rgba(8,12,22,.42);-webkit-mask-size:100% 100%;mask-size:100% 100%}
 .tx{color:#fff;font:400 27px/1.74 Inter,sans-serif;letter-spacing:.005em;white-space:pre-wrap}
 .tx .hd{display:block;font:600 22px/1.4 Plex,monospace;letter-spacing:.12em;margin-bottom:22px;text-transform:uppercase}
 .tx .cur{display:inline-block;width:.55em;height:1.05em;vertical-align:-.15em;margin-left:2px}
@@ -134,7 +134,7 @@ function render(t){
   const cur=C[k].c;
   document.getElementById('glow').style.background=`radial-gradient(ellipse 60% 55% at 50% 40%, ${hexA(cur.bg,.55)}, transparent 70%)`;
   document.getElementById('grid').style.transform=`translate(${-(t*18)%60}px,${-(t*10)%60}px)`;
-  stage.querySelector('#hud .r').innerHTML=`TEAM <b>${String(k+1).padStart(2,'0')}</b> / ${N} &nbsp;·&nbsp; <b>${cur.name}</b>`;
+  if(render.k!==k){render.k=k;stage.querySelector('#hud .r').innerHTML=`TEAM <b>${String(k+1).padStart(2,'0')}</b> / ${N} &nbsp;·&nbsp; <b>${cur.name}</b>`;}
   C.forEach((o,i)=>{
     const d=wrapD(i-pos), ad=Math.abs(d), sg=Math.sign(d);
     const x=960+sg*(ad<1?ad*560:560+(ad-1)*330), sc=1-Math.min(ad,2)*.18, ry=-cl(d,-2,2)*30;
@@ -144,22 +144,22 @@ function render(t){
     o.card.style.zIndex=String(100-Math.round(ad*10));
     o.dim.style.opacity=String(Math.min(.62,ad*.5));
     o.card.style.opacity=String(cl(2.6-ad));
-    // background elements are always moving
+    const active=i===k;
+    // background elements move on the card in focus only
+    if(active||o.still!==true){o.still=!active;
     o.marks.forEach(({e,j})=>{const ph=i*1.7+j*2.3;e.style.transform=`translate(${Math.sin(t*.35+ph)*26}px,${Math.cos(t*.27+ph)*18}px) rotate(${Math.sin(t*.19+ph)*2.2}deg) scale(${1+.03*Math.sin(t*.45+ph)})`});
     o.stripes.forEach(({e,b})=>{e.style.backgroundPosition=`0 ${(t*70)%b.per}px`;e.style.backgroundSize=`100% ${b.per}px`});
     o.scan.style.backgroundPosition=`0 ${(t*30)%7}px`;
-    const sw=((t*.32+i*.13)%1.4)/1.4; o.sweep.style.left=(lerp(-500,1700,sw))+'px';
+    const sw=((t*.32+i*.13)%1.4)/1.4; o.sweep.style.left=(lerp(-500,1700,active?sw:0))+'px';}
     // active card: glitch the character in, type the file
-    const active=i===k;
     o.gb.style.display=active?'block':'none';   // frosted blur only on the card in focus (it is the expensive layer)
     if(active){
       const tin=lt-FLIP*.6;
-      const burst=(()=>{const b=Math.floor(t/1.6),f=t-b*1.6;return rnd(b,i)<.55&&f>.9&&f<1.02?.45:0})();
-      const g=Math.max(1-ss(.0,.75,tin),lt>1.4?burst:0), a=tin<0?0:(tin<.35?(rnd(Math.floor(t*30),i)<.6?1:.25):1);
+      const g=1-ss(.0,.75,tin), a=tin<0?0:(tin<.35?(rnd(Math.floor(t*30),i)<.6?1:.6):1);
       if(o.ready){channels(o);drawChar(o,g,a,t)} o.drawn=-2;
       const lg=1-ss(.05,.55,tin-.1), jx=lg>0?(rnd(Math.floor(t*24),i+3)-.5)*40*lg:0;
       const fx=lg>.02?`drop-shadow(${6*lg}px 0 rgba(255,0,60,.8)) drop-shadow(${-6*lg}px 0 rgba(0,220,255,.8))`:'none';
-      o.logo.style.transform=`translateX(${jx}px)`; o.logo.style.filter=fx; o.logo.style.opacity=String(tin<0?0:(lg>.5&&rnd(Math.floor(t*30),i+5)<.3?.3:1));
+      o.logo.style.transform=`translateX(${jx}px)`; o.logo.style.filter=fx; o.logo.style.opacity=String(tin<0?0:1);
       o.label.style.opacity=o.logo.style.opacity; o.label.style.filter=fx;
       // typing: header line, then the body like a terminal dump
       const h0=FLIP+.25, h1=h0+.4, b0=h1+.1, b1=D-.45;
