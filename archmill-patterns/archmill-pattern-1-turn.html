@@ -384,6 +384,7 @@ class ArchmillPattern extends HTMLElement {
     gl.uniform2f(this.u.uCell, this.cw * s, this.ch * s);
     gl.uniform1i(this.u.uPat, this.pat);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!this.told) { this.told = 1; requestAnimationFrame(() => { try { parent.postMessage({ fslPainted: true }, '*'); } catch (e) {} }); } // tell the page the first frame is up
   }
 }
 customElements.define('archmill-pattern', ArchmillPattern);
