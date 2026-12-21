@@ -1,5 +1,7 @@
 /* Font Size Lies: all projects archive (custom element <fsl-archive>)
-   Each project: [name, what we did, field, year ('' = leave blank), Wix Media id ('' = show the name), link ('' = no page)] */
+   The list comes from the Work collection in the CMS: the page code sends it in the "items" attribute.
+   WORK below is only a backup, shown if the CMS can't be read.
+   Each backup row: [name, what we did, field, year, Wix Media id, link] */
 (function(){
 if(customElements.get('fsl-archive'))return;
 const WORK=[
@@ -56,6 +58,7 @@ const WORK=[
 const CSS=`
 :host{display:block;width:100%}
 *{box-sizing:border-box;min-width:0}
+.list{min-height:60vh}
 .root{--ink:#fff;--mid:#a9a9ad;--lime:#d2ff02;--violet:#4320ff;--g:clamp(16px,1.7vw,28px);position:relative;background:#000;color:var(--ink);font:500 16px/1.4 Poppins,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--lime);outline-offset:3px}
@@ -87,18 +90,26 @@ a.row.on .n::after{opacity:1;transform:none}
 .big.loose{position:relative;top:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 `;
-const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const media=u=>{const m=/(?:wix:image:\/\/v1\/|static\.wixstatic\.com\/media\/)([^\/#?]+)/.exec(u||'');return m?m[1]:''};
+// typed links: /page, page, www.site.com or a full address
+const href=u=>{u=(u||'').trim();if(!u)return'';if(/^(https?:|mailto:)/i.test(u))return u;if(/^[a-z]+:/i.test(u))return'';if(u[0]==='/'||u[0]==='#')return u;return /^[^\/]+\.[a-z]{2,}(\/|$)/i.test(u)?'https://'+u:'/'+u};
+const num=y=>{const m=String(y||'').match(/\d{4}/g);return m?+m[m.length-1]:0};
+const fromCms=a=>a.sort((p,q)=>num(q.year)-num(p.year)||(p.order??1e9)-(q.order??1e9)||String(p.name).localeCompare(q.name)).map(p=>[p.name||'',p.work||(p.tags||[]).map(t=>String(t||'').trim()).filter(Boolean).slice(0,3).join(', '),p.field||'',p.year||'',(p.images||[]).map(media).find(Boolean)||'',href(p.link)||(p.hidden?'':href(p.page))]);
 const img=id=>'https://static.wixstatic.com/media/'+id+'/v1/fill/w_720,h_405,al_c,q_80/archive.jpg';
-const row=([n,d,f,y,i,l])=>{const t=l?'a':'div';return `<li><${t} ${l?`href="${l}"`:'tabindex="0"'} class="row"><span class="pic">${i?`<img src="${img(i)}" alt="" width="720" height="405" loading="lazy">`:`<b>${esc(n)}</b>`}</span><span class="n">${esc(n)}</span><span class="d">${esc(d)}</span><span class="f">${esc(f)}</span><span class="y">${y}</span></${t}></li>`};
+const row=([n,d,f,y,i,l])=>{const t=l?'a':'div';return `<li><${t} ${l?`href="${esc(l)}"`:'tabindex="0"'} class="row"><span class="pic">${i?`<img src="${esc(img(i))}" alt="" width="720" height="405" loading="lazy">`:`<b>${esc(n)}</b>`}</span><span class="n">${esc(n)}</span><span class="d">${esc(d)}</span><span class="f">${esc(f)}</span><span class="y">${esc(y)}</span></${t}></li>`};
 const HTML=`<h1 class="big" aria-label="Archive, 2010 to 2026"><span aria-hidden="true">ARCHIVE</span><span aria-hidden="true">\u00a910\u201426</span></h1>
 <p class="sub">The long list. All of it set in 12pt, honest.</p>
-<ul class="list">${WORK.map(row).join('')}</ul>`;
+<ul class="list"></ul>`;
 customElements.define('fsl-archive',class extends HTMLElement{
+static get observedAttributes(){return['items']}
+attributeChangedCallback(){this.load()}
+load(){if(!this.draw)return;const t=this.getAttribute('items');if(!t||t===this._t)return;try{const a=JSON.parse(t);if(a.length){this._t=t;this.draw(fromCms(a))}}catch(e){}}
 connectedCallback(){
 if(this._on)return;this._on=true;const self=this;
 if(!document.querySelector('link[data-fsl-archive]')){const l=document.createElement('link');l.rel='stylesheet';l.dataset.fslArchive='1';l.href='https://fonts.googleapis.com/css2?family=Poppins:wght@500;700;900&display=swap';document.head.appendChild(l)}
 const sh=this.attachShadow({mode:'open'});sh.innerHTML='<style>'+CSS+'</style><div class="root">'+HTML+'</div>';
-const root=sh.querySelector('.root'),big=sh.querySelector('.big'),lines=[...big.children],rows=[...sh.querySelectorAll('.row')],list=sh.querySelector('.list');
+const root=sh.querySelector('.root'),big=sh.querySelector('.big'),lines=[...big.children],list=sh.querySelector('.list');
 // full page width, and turn the Wix page behind it black
 self.style.flex='0 0 auto';self.style.maxWidth='none';self.classList.add('fsl-pagebg','fsl-pagebg-000000');
 const wide=()=>{self.style.marginLeft='0';self.style.width='';const vw=document.documentElement.clientWidth,r=self.getBoundingClientRect();if(Math.abs(r.left)>1||Math.abs(r.width-vw)>1){self.style.width=vw+'px';self.style.marginLeft=(-r.left)+'px'}};
@@ -109,7 +120,7 @@ let top=0,loose=false;
 // height of a site header that stays on screen, so the title pins under it
 const header=()=>{let b=0;for(const h of document.querySelectorAll('header,#SITE_HEADER')){const p=getComputedStyle(h).position,r=h.getBoundingClientRect();if((p==='fixed'||p==='sticky')&&r.top<=1&&r.bottom>0&&r.height<200)b=Math.max(b,r.bottom)}
   if(Math.abs(b-top)>1){top=b;root.style.setProperty('--top',top+'px')}};
-const touch=matchMedia('(hover:none)');let on;
+let rows=[];const touch=matchMedia('(hover:none)');let on;
 const set=r=>{if(r===on)return;on&&on.classList.remove('on');
   // preview sits above the bar, or below it when there is no room under the header
   if(r&&!touch.matches)r.classList.toggle('flip',r.getBoundingClientRect().top-top-4<r.firstChild.offsetHeight);
@@ -123,8 +134,11 @@ const scroll=()=>{header();
   big.style.setProperty('--dim',Math.max(.2,Math.min(1,.2+.8*(gap-h*.55)/(h*.45))));
   // no pointer on a phone: the row at mid-screen opens by itself
   if(touch.matches){const m=innerHeight*.5;set(rows.find(r=>{const c=r.getBoundingClientRect();return c.top<=m&&c.bottom>m}))}};
-for(const r of rows){r.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')set(r)});r.addEventListener('focus',()=>set(r));r.addEventListener('blur',()=>{if(on===r)set()})}
+self.draw=data=>{on=null;list.innerHTML=data.map(row).join('');rows=[...list.querySelectorAll('.row')];
+  for(const r of rows){r.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')set(r)});r.addEventListener('focus',()=>set(r));r.addEventListener('blur',()=>{if(on===r)set()})}
+  scroll()};
 list.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')set()});
+self.load();setTimeout(()=>{if(!self._t)self.draw(WORK)},7000);
 const all=()=>{wide();fit();scroll()};
 all();addEventListener('resize',all);addEventListener('scroll',scroll,{passive:true});setTimeout(all,400);setTimeout(all,1500);document.fonts.load('900 40px Poppins').then(all,()=>{});document.fonts.ready.then(all);
 }});
