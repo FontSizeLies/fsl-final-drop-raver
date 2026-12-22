@@ -359,7 +359,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--gd)!important}
 @keyframes tPop{0%,26%,100%{transform:none}8%{transform:translateY(-7px) scale(1.16)}16%{transform:translateY(1px) scale(.97)}}
 @keyframes tLite{0%,34%,100%{fill:#194C63}7%,18%{fill:#F0533F}}
 </style><script>
-(()=>{const mob=innerWidth<751,dw=mob?400:1200;const R=document.documentElement;R.classList.add(mob?'mob':'dsk');R.style.setProperty('--dw',dw+'px');
+(()=>{const mob=false,dw=mob?400:1200;const R=document.documentElement;R.classList.add(mob?'mob':'dsk');R.style.setProperty('--dw',dw+'px');
 for(const sh of document.styleSheets){let rs;try{rs=sh.cssRules}catch(e){continue}
  for(let i=rs.length-1;i>=0;i--){const r=rs[i];if(!(r instanceof CSSMediaRule))continue;const m=/max-width:\s*(\d+)px/.exec(r.conditionText||r.media.mediaText);if(!m)continue;
   const n=+m[1];sh.deleteRule(i);if(mob&&n>=400){const inner=[...r.cssRules].map(x=>x.cssText);inner.reverse().forEach(t=>sh.insertRule(t,i))}}}
