@@ -380,6 +380,13 @@ html,body{margin:0;overflow:hidden;background:transparent!important}
 .mob .stage3{height:400px!important}
 .cbar{margin:0 auto!important;width:fit-content;background:var(--cream);border:3px solid var(--ink);border-radius:22px;padding:10px 16px 12px 22px;box-shadow:6px 6px 0 var(--ink);gap:14px 34px!important;position:relative;z-index:30}
 .mob .cbar{padding:10px 14px 12px 16px;justify-content:center!important}
+.cbar{width:900px;max-width:100%;justify-content:space-between!important;flex-wrap:nowrap!important}
+.cnt{min-width:4.2em;text-align:right}
+.mob .cbar{width:340px;flex-wrap:wrap!important;gap:8px!important}
+.mob .cinfo,.mob .cnav{display:contents}
+.mob .cinfo b{width:100%;text-align:center;white-space:nowrap}
+.mob .chip{padding:5px 9px 2px;font-size:12px}
+.mob .cnt{min-width:0;margin-left:auto}
 .bg{position:fixed!important;inset:0;width:auto!important;height:auto!important}
 </style><script>
 (()=>{const mob=innerWidth<751,dw=mob?400:1200;const R=document.documentElement;R.classList.add(mob?'mob':'dsk');R.style.setProperty('--dw',dw+'px');
