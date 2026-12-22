@@ -56,7 +56,7 @@ const WORK=[
 ["SeeSparks", "Brand Identity", "Photography", "", "16f73c_b1901b7dfed14271a2c8d0710c272773~mv2.jpg", ""]
 ];
 const CSS=`
-:host{display:block;width:100%}
+:host{display:block;width:100%;position:relative;isolation:isolate}
 *{box-sizing:border-box;min-width:0}
 .list{min-height:60vh}
 .root{--ink:#fff;--mid:#a9a9ad;--lime:#d2ff02;--violet:#4320ff;--g:clamp(16px,1.7vw,28px);position:relative;background:#000;color:var(--ink);font:500 16px/1.4 Poppins,Arial,sans-serif;-webkit-font-smoothing:antialiased}
@@ -87,6 +87,7 @@ a.row.on .n::after{opacity:1;transform:none}
 .row>.pic{left:auto;right:var(--g);bottom:auto;top:50%;width:38vw;z-index:2;transform:translateY(-50%)}
 .pic b{font-size:18px;padding:0 8%}
 .row.on .n{max-width:calc(100% - 24vw)}.row.on .d{max-width:calc(100% - 41vw)}.row.on .y{visibility:hidden}}
+.big{pointer-events:none}
 .big.loose{position:relative;top:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 `;
