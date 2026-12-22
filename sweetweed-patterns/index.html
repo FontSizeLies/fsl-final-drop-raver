@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SweetWeed pattern</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#F7F1DD}fsl-shader-bg{position:fixed!important;inset:0;width:auto!important;height:auto!important}</style></head><body>
+<!-- ?p=1 ribbon waves, 2 lava marble, 3 hypno spiral, 4 melt swirl, 5 wobble check. Optional: speed, push, scale -->
+<script src="../ce/fsl-shader-bg.js"></script>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), el = document.createElement('fsl-shader-bg');
+  el.setAttribute('pattern', q.get('p') || '1');
+  ['speed', 'push', 'scale'].forEach((k) => q.get(k) && el.setAttribute(k, q.get(k)));
+  el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Moving SweetWeed pattern');
+  document.body.appendChild(el);
+  // tell the case study page the first frame is up, so it swaps out the still
+  requestAnimationFrame(() => requestAnimationFrame(() => { try { parent.postMessage({ fslPainted: true }, '*'); } catch (e) {} }));
+})();
+</script></body></html>
