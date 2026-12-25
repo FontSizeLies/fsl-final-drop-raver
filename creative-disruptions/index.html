@@ -79,7 +79,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tile .enc{position:absolute;inset:0;z-index:1;display:grid;place-items:center;pointer-events:none}
 .tile .enc i{display:block;width:62%;aspect-ratio:1;border-radius:var(--r,50%);background:var(--enc,transparent);transform:translate(10%,10%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .tile .media{position:absolute;inset:0;z-index:3;opacity:0;transition:opacity .35s;background:#000}
-.tile .media img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .media img,.tile .media video,.tile .cover img,.tile .cover video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+/* a photo or video in place of the colour card */
+.tile .cover{position:absolute;inset:0;z-index:2;overflow:hidden;background:#000}
+.tile.has-cover .enc,.tile.has-cover .num{display:none}
+.tile.has-cover .t-name,.tile.has-hover.on .t-name{color:var(--ink);mix-blend-mode:normal;background:var(--paper);border-radius:99px;padding:6px 11px 6px 9px;left:8px;top:8px;right:auto;max-width:calc(100% - 16px)}
+.tile.has-cover.has-live .t-name,.tile.has-hover.has-live.on .t-name{right:auto;max-width:calc(100% - 66px)}
+.tile.has-hover .media{background:var(--c)}
+/* portrait hover media: the card stretches to 9:16, over what is below it (or above, near the end of the grid) */
+.tile.tall{overflow:visible;clip-path:inset(0 0 0 0);transition:clip-path .5s cubic-bezier(.2,.8,.2,1)}
+.tile.tall .media{bottom:auto;height:177.78%}
+.tile.tall .cap{bottom:auto;top:177.78%;transform:none}
+.tile.tall.on{clip-path:inset(0 0 -77.78% 0)}
+.tile.tall.on .cap{transform:translateY(-100%)}
+.tile.tall.raise{z-index:6}
+.tile.tall.up .media{top:auto;bottom:0}
+.tile.tall.up .cap{top:auto;bottom:0;transform:translateY(101%)}
+.tile.tall.up.on{clip-path:inset(-77.78% 0 0 0)}
+.tile.tall.up.on .cap{transform:none}
+.tile.tall.up.on .t-name{top:calc(-77.78% + 8px)}
+.tile.tall.up.on .tag-live{top:calc(-77.78% + 12px)}
 .tile .media .live{position:absolute;left:0;top:0;width:1280px;height:1280px;border:0;transform-origin:0 0;pointer-events:none;background:#111}
 .tile .cap{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:12px;background:var(--c,var(--violet));color:var(--ink-c,var(--paper));transform:translateY(101%);transition:transform .35s cubic-bezier(.2,.8,.2,1);font-size:12.5px;line-height:1.35}
 .tile .cap b{display:flex;justify-content:space-between;gap:8px;font:600 13px/1.2 var(--body);margin-top:8px}
@@ -708,13 +727,21 @@ var BLURBS = [
   { at:[1,2], h:"Built in the lab", p:"Every piece starts as a self-initiated test of a tool, a material or a strange idea." }
 ];
 
+function tileMedia(x, pre){
+  return x.video ? '<video muted loop playsinline preload="' + pre + '" poster="' + esc(x.posterS) + '" src="' + esc(x.video) + '"></video>' : '<img alt="" loading="lazy" src="' + esc(x.small) + '">';
+}
+function quiet(v){ v.muted = true; var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+// Card videos play only while they are on screen.
+var coverIO = window.IntersectionObserver ? new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting && !RM) quiet(e.target); else e.target.pause(); }); }, { threshold:.2 }) : null;
 function buildGrid(grid, list, withBlurbs){
+  if (coverIO) coverIO.disconnect();
   grid.innerHTML = "";
   var four = innerWidth > 1000;
   list.forEach(function(it, n){
     var idx = ITEMS.indexOf(it), pal = it.pal || PAL[idx % PAL.length];
     var a = document.createElement("a");
-    a.className = "tile" + (it.live ? " has-live" : ""); a.href = itemUrl(it); a.target = "_top"; a.dataset.k = it.slug;
+    var hv = it.hover, tall = hv && hv.tall;
+    a.className = "tile" + (it.live ? " has-live" : "") + (it.card ? " has-cover" : "") + (hv ? " has-hover" : "") + (tall ? " tall" : ""); a.href = itemUrl(it); a.target = "_top"; a.dataset.k = it.slug;
     a.style.setProperty("--c", pal[0]); a.style.setProperty("--ink-c", pal[1]);
     a.style.setProperty("--enc", pal[2]); a.style.setProperty("--r", pal[3]);
     a.setAttribute("aria-label", it.title + ". " + it.short);
@@ -723,7 +750,8 @@ function buildGrid(grid, list, withBlurbs){
       (it.live ? '<span class="tag-live">Live</span>' : '') +
       '<span class="enc"><i></i></span>' +
       '<span class="num" style="--w:' + (60 + (idx * 37) % 90) + ';--g8:' + (500 + (idx * 131) % 400) + '">' + pad(idx + 1) + '</span>' +
-      '<span class="media">' + (it.img ? '<img alt="" loading="lazy" src="' + MEDIA(it.img, 700) + '">' : '') + '</span>' +
+      (it.card ? '<span class="cover">' + tileMedia(it.card, "metadata") + '</span>' : '') +
+      '<span class="media">' + (hv ? tileMedia(hv, "none") : it.img ? '<img alt="" loading="lazy" src="' + MEDIA(it.img, 700) + '">' : '') + '</span>' +
       '<span class="cap">' + esc(it.short) + '<b><span>' + esc((it.tags||[]).join(" · ")) + '</span><span>Open →</span></b></span>';
     if (four && withBlurbs && PLACE[n]) { a.style.gridColumn = PLACE[n][0]; a.style.gridRow = PLACE[n][1]; }
     grid.appendChild(a);
@@ -744,11 +772,19 @@ function buildGrid(grid, list, withBlurbs){
 var liveTile = null, liveTimer = 0;
 function wireTile(a, it){
   var media = a.querySelector(".media"), unloadT = 0;
-  var num = a.querySelector(".num");
+  var num = a.querySelector(".num"), clip = media.querySelector("video"), tall = a.classList.contains("tall"), sinkT = 0;
+  var cover = a.querySelector(".cover video"); if (cover && coverIO) coverIO.observe(cover);
   function on(){
+    clearTimeout(unloadT); clearTimeout(sinkT);
+    if (tall && !a.classList.contains("on")) {
+      var b = a.getBoundingClientRect(), g = a.parentNode.getBoundingClientRect();
+      a.classList.toggle("up", b.bottom + b.height * .78 > g.bottom + 4 && b.top - b.height * .78 > g.top - 4);
+      a.classList.add("raise");
+    }
     a.classList.add("on");
-    clearTimeout(unloadT);
-    if (it.live && !media.querySelector("iframe")) {
+    if (clip) quiet(clip);
+    // Hover media set in the CMS wins over the live preview.
+    if (it.live && !it.hover && !media.querySelector("iframe")) {
       clearTimeout(liveTimer);
       liveTimer = setTimeout(function(){
         if (!a.classList.contains("on")) return;
@@ -763,8 +799,11 @@ function wireTile(a, it){
   }
   function off(){
     a.classList.remove("on");
+    if (tall) sinkT = setTimeout(function(){ a.classList.remove("raise"); }, 500);
+    if (clip) setTimeout(function(){ if (!a.classList.contains("on")) { clip.pause(); try { clip.currentTime = 0; } catch (e) {} } }, 400);
     unloadT = setTimeout(function(){ var f = media.querySelector(".live"); if (f) f.remove(); if (liveTile === a) liveTile = null; }, 1500);
   }
+  a._off = off;
   if (FINE) {
     a.addEventListener("pointerenter", on); a.addEventListener("pointerleave", off);
     a.addEventListener("focus", on); a.addEventListener("blur", off);
@@ -777,7 +816,7 @@ function wireTile(a, it){
     a.addEventListener("click", function(e){
       if (!a.classList.contains("on")) {
         e.preventDefault();
-        document.querySelectorAll(".tile.on").forEach(function(t){ if (t !== a) t.classList.remove("on"); });
+        document.querySelectorAll(".tile.on").forEach(function(t){ if (t !== a) { if (t._off) t._off(); else t.classList.remove("on"); } });
         on();
       }
     });
@@ -995,6 +1034,7 @@ function route(){
 // ---------------------------------------------------------------- content from the CMS
 // Collection "News" is public to read, so the page asks for a visitor token and queries it. Edits show without a publish.
 //   Show on page = labShow, Order = labOrder, Lead line = labLead, Type = labType, Tools = labTools, Disciplines = labTags,
+//   Card photo or video = labCard (replaces the colour card), Hover photo or video = labHover (else Image, or the live preview),
 //   Iframe = the live piece, Image = tile image, Image Gallery = carousel (image or video; an item's title is its caption),
 //   Download link / Download details (comma separated, file size first).
 var CLIENT = "641d7f30-8190-43c6-a186-2783071c51c3", STORE = "fsl-cd-items-1";
@@ -1004,16 +1044,16 @@ function wixImg(v){ var m = /^wix:image:\/\/v1\/([^\/#]+)/.exec(v || ""); return
 function sized(id, w){ return /\//.test(id) ? id : "https://static.wixstatic.com/media/" + id + "/v1/fit/w_" + w + ",h_" + w + ",q_85,enc_auto/img.jpg"; }
 function slide(x){
   var v = /^wix:video:\/\/v1\/([^\/#]+)\/([^#]*)(?:#.*?posterUri=([^&]+))?/.exec(x.src || "");
-  var cap = (x.title || "").trim(), alt = (x.alt || "").trim();
+  var cap = (x.title || "").trim(), alt = (x.alt || "").trim(), st = x.settings || {}, tall = !!(st.width && st.height && st.height / st.width > 1.3);
   if (v) {
     // Files named "...-web.mp4" are already compressed for the site, so they play exactly as uploaded.
     var web = /-web\.mp4$/i.test(decodeURIComponent(v[2] || "") || x.fileName || "");
     var p = v[3] ? decodeURIComponent(v[3]) : v[1] + "f000.jpg";
-    return { video:"https://video.wixstatic.com/video/" + v[1] + (web ? "/file" : "/720p/mp4/file.mp4"), poster:sized(p, 1920), thumb:sized(p, 360), cap:cap, alt:alt };
+    return { video:"https://video.wixstatic.com/video/" + v[1] + (web ? "/file" : "/720p/mp4/file.mp4"), poster:sized(p, 1920), thumb:sized(p, 360), posterS:sized(p, 960), tall:tall, cap:cap, alt:alt };
   }
   var id = wixImg(x.src); if (!id) return null;
-  var st = x.settings || {}, ar = st.width && st.height ? st.width / st.height : 16 / 9;
-  return { src:sized(id, 1920), thumb:sized(id, 360), cap:cap, alt:alt, fit:ar < 1.5 || ar > 2.1 };
+  var ar = st.width && st.height ? st.width / st.height : 16 / 9;
+  return { src:sized(id, 1920), thumb:sized(id, 360), small:sized(id, 960), tall:tall, cap:cap, alt:alt, fit:ar < 1.5 || ar > 2.1 };
 }
 function fromCMS(d){
   var slug = String(d["link-news-title"] || "").replace(/\/+$/, "").split("/").pop();
@@ -1022,6 +1062,9 @@ function fromCMS(d){
     tags:d.labTags || [], copy:String(d.description || "").split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean) };
   var img = wixImg(d.image); if (img) it.img = img;
   var g = (d.imageGallery || []).map(slide).filter(Boolean); if (g.length) it.gallery = g;
+  // Card = labCard, Hover = labHover: the first photo or video in each is used.
+  var cd = (d.labCard || []).map(slide).filter(Boolean)[0]; if (cd) it.card = cd;
+  var hv = (d.labHover || []).map(slide).filter(Boolean)[0]; if (hv) it.hover = hv;
   if (d.iframe && !/\.(mp4|webm|mov)([?#]|$)/i.test(d.iframe)) it.live = d.iframe;
   if (d.downloadUrl) {
     var info = String(d.downloadInfo || "").split(",").map(function(p){ return p.trim(); }).filter(Boolean);
