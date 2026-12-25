@@ -160,7 +160,12 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .car-stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border-radius:4px;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 .car-stage:active{cursor:grabbing}
 .car-track{display:flex;height:100%;transition:transform .7s cubic-bezier(.2,.8,.2,1);will-change:transform}
-.car-track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.car-track .sl{flex:0 0 100%;width:100%;height:100%;overflow:hidden}
+.car-track img,.car-track video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.car-track .fitin{object-fit:contain}
+.car-snd{position:absolute;right:clamp(10px,1.5vw,24px);bottom:clamp(10px,1.5vw,24px);z-index:2;display:none;border:0;border-radius:999px;padding:12px 18px;background:var(--cream,#fbf0d9);color:var(--esp,#301a0d);font:600 13px/1 var(--body);cursor:pointer}
+.car-snd.on{display:block}
+.car-snd:hover{background:var(--ochre,#e9a23b)}
 .car-btn{position:absolute;top:50%;width:clamp(44px,5vw,72px);height:clamp(44px,5vw,72px);margin-top:calc(clamp(44px,5vw,72px)/-2);border-radius:50%;background:var(--cream,#fbf0d9);color:var(--esp,#301a0d);font:700 clamp(18px,2vw,28px)/1 var(--body);display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .2s,background .2s;z-index:2}
 .car-btn:hover{transform:scale(1.08);background:var(--ochre,#e9a23b)}
 .car-prev{left:clamp(10px,1.5vw,24px)} .car-next{right:clamp(10px,1.5vw,24px)}
@@ -168,11 +173,14 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .car-cap b{font-weight:600}
 .car-bar{height:3px;background:rgba(251,240,217,.18);margin-top:10px;border-radius:3px;overflow:hidden}
 .car-bar i{display:block;height:100%;width:0;background:var(--ochre,#e9a23b)}
-.car-thumbs{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:14px}
+.car-thumbs{display:grid;grid-template-columns:repeat(var(--tn,11),1fr);gap:8px;margin-top:14px}
 .car-thumbs button{aspect-ratio:16/9;border-radius:3px;overflow:hidden;opacity:.45;transition:opacity .2s,outline-color .2s;outline:2px solid transparent;outline-offset:2px}
 .car-thumbs button img{width:100%;height:100%;object-fit:cover;display:block}
 .car-thumbs button[aria-current="true"],.car-thumbs button:hover{opacity:1}
 .car-thumbs button[aria-current="true"]{outline-color:var(--ochre,#e9a23b)}
+
+.car-thumbs button{position:relative}
+.car-thumbs .vid::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-40%,-50%);border:solid transparent;border-width:7px 0 7px 12px;border-left-color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 
 /* big download */
 .dl{background:var(--tom,#ca4927);color:var(--cream,#fbf0d9);padding:calc(var(--g)*1.4) var(--g)}
@@ -197,6 +205,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .gt-row p{font-family:"FSL Giraffe";font-size:clamp(20px,6vw,96px);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
 @media (max-width:700px){
   .car-thumbs{grid-template-columns:repeat(6,1fr)}
+  .car-snd{padding:9px 13px;font-size:12px}
   .car-thumbs button:nth-child(n+7){display:none}
   .gt-row{grid-template-columns:1fr;gap:4px}
 }
@@ -260,7 +269,8 @@ var PAL = [
   ["#ffd12e","#0d0d0d","#4320ff","50%"]
 ];
 
-// Items mirror the CMS collection "News" (Creative Disruptions). slug = the item page path.
+// Content comes from the CMS collection "News" (shown as "Creative Disruptions"); see loadCMS() at the end.
+// This list is only a backup, shown when the CMS cannot be reached.
 var GSHOTS = ["Hero","Four styles","EP poster","Track list","Glyphs","Kerning","Record sleeve","Gig posters","Merch","Tape and stickers","Anatomy"];
 var ITEMS = [
   { slug:"giraffe-typeface", title:"Giraffe Typeface", tags:["Type","Free download"], font:"giraffe",
@@ -777,6 +787,7 @@ function wireTile(a, it){
 // ---------------------------------------------------------------- item view
 function renderItem(it){
   var idx = ITEMS.indexOf(it), pal = it.pal || PAL[idx % PAL.length];
+  var hasG = it.gallery && it.gallery.length;
   document.title = it.title + " — Creative Disruptions — Font Size Lies";
   var others = ITEMS.filter(function(x){ return x !== it; });
   var next = others.slice(idx % others.length).concat(others).slice(0, 4);
@@ -792,10 +803,10 @@ function renderItem(it){
       '<div><b>Disciplines</b>' + esc((it.tags||[]).join(", ")) + '</div>' +
       '<div><b>Status</b>' + (it.download ? "Free download" : it.live ? "Playable in the browser" : "Documented") + '</div>' +
     '</section>' +
-    (it.gallery ? galleryHTML(it) : '') +
+    (hasG ? galleryHTML(it) : '') +
     (it.download ? downloadHTML(it) : '') +
     (it.font === "giraffe" ? testerHTML() : '') +
-    ((!it.gallery && (it.live || it.img)) ? '<section class="stage"><div class="stage-frame" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
+    ((it.live || (!hasG && it.img)) ? '<section class="stage"><div class="stage-frame" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
       (it.live ? '<div class="poster">' + (it.img ? '<img alt="" src="' + MEDIA(it.img, 1600) + '" style="position:absolute;inset:0;opacity:.35">' : '') + '<button class="btn" id="play" style="position:relative">Play ' + esc(it.title) + ' →</button></div>'
                : '<img alt="' + esc(it.title) + '" src="' + MEDIA(it.img, 1600) + '">') +
       '</div>' + (it.live ? '<div class="stage-bar"><span>Runs in your browser. Sound may play.</span><a href="' + esc(it.live) + '" target="_blank" rel="noopener">Open full screen ↗</a></div>' : '') + '</section>' : '') +
@@ -829,8 +840,8 @@ function renderItem(it){
     sf.appendChild(f);
   });
 
-  if (it.gallery) wireGallery(it);
-  if (it.download) wireDownload();
+  if (hasG) wireGallery(it);
+  if (it.download) wireDownload(GF);
   if (GF) wireTester();
   buildGrid(q("#ng"), next, false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitT);
@@ -844,27 +855,42 @@ function renderItem(it){
 // ---------------------------------------------------------------- gallery, download, tester
 function galleryHTML(it){
   var g = it.gallery;
-  return '<section class="car" aria-label="' + esc(it.title) + ' gallery" aria-roledescription="carousel">' +
-    '<div class="car-head"><span class="label" style="color:var(--ochre,#e9a23b)">In use</span><span class="car-count" id="cc">01<small> / ' + pad(g.length) + '</small></span></div>' +
+  var theme = it.font === "giraffe" ? "" : "--esp:#0d0d0d;--cream:#f1f0ec;--ochre:#d2ff02;";
+  function cap(x){ return x.cap || it.title; }
+  return '<section class="car" style="' + theme + '--tn:' + Math.min(12, Math.max(6, g.length)) + '" aria-label="' + esc(it.title) + ' gallery" aria-roledescription="carousel">' +
+    '<div class="car-head"><span class="label" style="color:var(--ochre,#e9a23b)">' + (it.font === "giraffe" ? "In use" : "Gallery") + '</span><span class="car-count" id="cc">01<small> / ' + pad(g.length) + '</small></span></div>' +
     '<div class="car-stage" id="cs" tabindex="0"><div class="car-track" id="ct">' +
-      g.map(function(x, i){ return '<img src="' + esc(x.src) + '" alt="' + esc(it.title + ': ' + x.cap) + '"' + (i > 1 ? ' loading="lazy"' : '') + ' draggable="false">'; }).join('') +
-    '</div><button class="car-btn car-prev" id="cp" aria-label="Previous">←</button><button class="car-btn car-next" id="cn" aria-label="Next">→</button></div>' +
+      g.map(function(x, i){
+        return '<div class="sl">' + (x.video
+          ? '<video playsinline muted preload="none" poster="' + esc(x.poster) + '" src="' + esc(x.video) + '" aria-label="' + esc(x.alt || cap(x)) + '"></video>'
+          : '<img' + (x.fit ? ' class="fitin"' : '') + ' src="' + esc(x.src) + '" alt="' + esc(x.alt || cap(x)) + '"' + (i > 1 ? ' loading="lazy"' : '') + ' draggable="false">') + '</div>';
+      }).join('') +
+    '</div><button class="car-btn car-prev" id="cp" aria-label="Previous">←</button><button class="car-btn car-next" id="cn" aria-label="Next">→</button><button class="car-snd" id="csnd">Sound on</button></div>' +
     '<div class="car-bar"><i id="cbar"></i></div>' +
-    '<div class="car-cap"><b id="ccap">' + esc(g[0].cap) + '</b><span>Drag, swipe or use the arrow keys</span></div>' +
-    '<div class="car-thumbs" id="cth">' + g.map(function(x, i){ return '<button aria-label="' + esc(x.cap) + '"' + (i === 0 ? ' aria-current="true"' : '') + '><img src="' + esc(x.thumb || x.src) + '" alt="" loading="lazy"></button>'; }).join('') + '</div>' +
+    '<div class="car-cap"><b id="ccap">' + esc(cap(g[0])) + '</b><span>Drag, swipe or use the arrow keys</span></div>' +
+    '<div class="car-thumbs" id="cth">' + g.map(function(x, i){ return '<button' + (x.video ? ' class="vid"' : '') + ' aria-label="' + esc(cap(x)) + '"' + (i === 0 ? ' aria-current="true"' : '') + '><img src="' + esc(x.thumb || x.poster || x.src) + '" alt="" loading="lazy"></button>'; }).join('') + '</div>' +
   '</section>';
 }
 function wireGallery(it){
   var g = it.gallery, n = g.length, i = 0, track = q("#ct"), stage = q("#cs"), bar = q("#cbar");
   var thumbs = Array.prototype.slice.call(document.querySelectorAll("#cth button"));
   var DUR = 5500, t0 = performance.now(), paused = false, dragX = null, dx = 0;
+  var vids = Array.prototype.map.call(track.children, function(el){ return el.querySelector("video"); }), snd = q("#csnd"), sound = false, stopped = false;
+  // Only the slide on show plays, and only while the gallery is on screen. Starts muted; the button turns the sound on.
+  function play(){ var v = vids[i]; if (!v) return; v.muted = !sound; var p = v.play(); if (p && p.catch) p.catch(function(){ if (sound) { sound = false; v.muted = true; v.play().catch(function(){}); } label(); }); }
+  function label(){ var v = vids[i]; snd.classList.toggle("on", !!v); if (v) snd.textContent = v.paused && stopped ? "Play" : sound ? "Sound off" : "Sound on"; }
+  vids.forEach(function(v, j){ if (v) { v.addEventListener("ended", function(){ if (j !== i) return; if (paused || RM) { if (!RM) play(); else { stopped = true; label(); } } else go(i + 1, false); }); v.addEventListener("play", label); } });
+  snd.addEventListener("click", function(e){ e.stopPropagation(); var v = vids[i]; if (!v) return; if (v.paused) { stopped = false; sound = true; play(); } else { sound = !sound; v.muted = !sound; } label(); });
+  stopped = !!RM;
   function go(k, user){
-    i = (k + n) % n;
+    var was = i; i = (k + n) % n;
+    if (was !== i && vids[was]) { vids[was].pause(); vids[was].currentTime = 0; }
     track.style.transition = ""; track.style.transform = "translateX(" + (-100 * i) + "%)";
     q("#cc").innerHTML = pad(i + 1) + "<small> / " + pad(n) + "</small>";
-    q("#ccap").textContent = g[i].cap;
+    q("#ccap").textContent = g[i].cap || it.title;
     thumbs.forEach(function(b, j){ b.setAttribute("aria-current", j === i ? "true" : "false"); });
     t0 = performance.now(); if (user) paused = true;
+    label();
   }
   q("#cp").addEventListener("click", function(e){ e.stopPropagation(); go(i - 1, true); });
   q("#cn").addEventListener("click", function(e){ e.stopPropagation(); go(i + 1, true); });
@@ -872,12 +898,19 @@ function wireGallery(it){
   stage.addEventListener("keydown", function(e){ if (e.key === "ArrowLeft") go(i - 1, true); if (e.key === "ArrowRight") go(i + 1, true); });
   stage.addEventListener("pointerenter", function(){ if (FINE) paused = true; });
   stage.addEventListener("pointerleave", function(){ if (FINE) { paused = false; t0 = performance.now(); } });
-  stage.addEventListener("pointerdown", function(e){ if (e.target.closest(".car-btn")) return; dragX = e.clientX; dx = 0; track.style.transition = "none"; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener("pointerdown", function(e){ if (e.target.closest(".car-btn,.car-snd")) return; dragX = e.clientX; dx = 0; track.style.transition = "none"; stage.setPointerCapture(e.pointerId); });
   stage.addEventListener("pointermove", function(e){ if (dragX === null) return; dx = e.clientX - dragX; track.style.transform = "translateX(calc(" + (-100 * i) + "% + " + dx + "px))"; });
   function end(){ if (dragX === null) return; dragX = null; var w = stage.clientWidth; if (Math.abs(dx) > w * 0.12) go(i + (dx < 0 ? 1 : -1), true); else go(i, false); }
   stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+  label();
   loops.push(function(now){
-    var r = rect(stage); if (r.bottom < 0 || r.top > viewH()) { t0 = now; return; }
+    if (!stage.isConnected) return;
+    var r = rect(stage); var v = vids[i];
+    if (r.bottom < 40 || r.top > viewH() - 40) { t0 = now; if (v && !v.paused) { v.pause(); v.dataset.held = "1"; } return; }
+    if (v) {
+      if (v.paused && !stopped && !v.ended && !v.dataset.asked) { v.dataset.asked = "1"; setTimeout(function(){ delete v.dataset.asked; }, 1500); play(); }
+      if (v.duration && !v.paused) { bar.style.width = (100 * v.currentTime / v.duration) + "%"; t0 = now; return; }
+    }
     if (paused || RM) { bar.style.width = "0%"; return; }
     var p = (now - t0) / DUR; bar.style.width = Math.min(100, p * 100) + "%";
     if (p >= 1) go(i + 1, false);
@@ -889,13 +922,13 @@ function downloadHTML(it){
     '<a class="dl-btn" id="dlb" href="' + esc(url) + '" download="' + esc(d.file) + '" target="_blank" rel="noopener">' +
       '<span class="dl-word" id="dlw" aria-hidden="true"></span><span hidden>Download ' + esc(it.title) + '</span>' +
       '<span class="dl-arrow" aria-hidden="true">↓</span>' +
-      '<span class="dl-meta"><span>' + esc(d.file) + ' · ' + esc(d.size) + '</span>' + d.meta.map(function(m){ return '<span>' + esc(m) + '</span>'; }).join('') + '</span>' +
+      '<span class="dl-meta"><span>' + esc(d.file) + (d.size ? ' · ' + esc(d.size) : '') + '</span>' + d.meta.map(function(m){ return '<span>' + esc(m) + '</span>'; }).join('') + '</span>' +
     '</a>' +
-    '<p class="dl-note">Free for personal and commercial work. Install the files in ttf/ on your computer, or use the WOFF2 files and CSS in web/ on a website. If you make something with it, we would love to see it: info@fontsizelies.com</p>' +
+    (it.font === "giraffe" ? '<p class="dl-note">Free for personal and commercial work. Install the files in ttf/ on your computer, or use the WOFF2 files and CSS in web/ on a website. If you make something with it, we would love to see it: info@fontsizelies.com</p>': '') +
   '</section>';
 }
-function wireDownload(){
-  var w = q("#dlw"), L = split(w, "Download the font"), btn = q("#dlb"), on = false, t0 = 0;
+function wireDownload(GFONT){
+  var w = q("#dlw"), L = split(w, GFONT ? "Download the font" : "Download"), btn = q("#dlb"), on = false, t0 = 0;
   btn.addEventListener("pointerenter", function(){ on = true; t0 = performance.now(); });
   btn.addEventListener("pointerleave", function(){ on = false; });
   btn.addEventListener("focus", function(){ on = true; t0 = performance.now(); });
@@ -958,12 +991,75 @@ function route(){
   if (it) renderItem(it); else renderList();
   scrollTo(0, 0);
 }
-window.addEventListener("message", function(e){
-  var d = e.data;
-  if (d && Array.isArray(d.fslCD) && d.fslCD.length) { ITEMS = d.fslCD; route(); }
-});
+
+// ---------------------------------------------------------------- content from the CMS
+// Collection "News" is public to read, so the page asks for a visitor token and queries it. Edits show without a publish.
+//   Show on page = labShow, Order = labOrder, Lead line = labLead, Type = labType, Tools = labTools, Disciplines = labTags,
+//   Iframe = the live piece, Image = tile image, Image Gallery = carousel (image or video; an item's title is its caption),
+//   Download link / Download details (comma separated, file size first).
+var CLIENT = "641d7f30-8190-43c6-a186-2783071c51c3", STORE = "fsl-cd-items-1";
+// Tile colours and type treatment that belong to one piece.
+var LOOKS = { "giraffe-typeface": { font:"giraffe", pal:["#e9a23b","#301a0d","#ca4927","0%"] } };
+function wixImg(v){ var m = /^wix:image:\/\/v1\/([^\/#]+)/.exec(v || ""); return m ? m[1] : /^https?:/.test(v || "") ? v : ""; }
+function sized(id, w){ return /\//.test(id) ? id : "https://static.wixstatic.com/media/" + id + "/v1/fit/w_" + w + ",h_" + w + ",q_85,enc_auto/img.jpg"; }
+function slide(x){
+  var v = /^wix:video:\/\/v1\/([^\/#]+)\/([^#]*)(?:#.*?posterUri=([^&]+))?/.exec(x.src || "");
+  var cap = (x.title || "").trim(), alt = (x.alt || "").trim();
+  if (v) {
+    // Files named "...-web.mp4" are already compressed for the site, so they play exactly as uploaded.
+    var web = /-web\.mp4$/i.test(decodeURIComponent(v[2] || "") || x.fileName || "");
+    var p = v[3] ? decodeURIComponent(v[3]) : v[1] + "f000.jpg";
+    return { video:"https://video.wixstatic.com/video/" + v[1] + (web ? "/file" : "/720p/mp4/file.mp4"), poster:sized(p, 1920), thumb:sized(p, 360), cap:cap, alt:alt };
+  }
+  var id = wixImg(x.src); if (!id) return null;
+  var st = x.settings || {}, ar = st.width && st.height ? st.width / st.height : 16 / 9;
+  return { src:sized(id, 1920), thumb:sized(id, 360), cap:cap, alt:alt, fit:ar < 1.5 || ar > 2.1 };
+}
+function fromCMS(d){
+  var slug = String(d["link-news-title"] || "").replace(/\/+$/, "").split("/").pop();
+  if (!slug || !d.title) return null;
+  var it = { slug:slug, title:d.title, short:d.shortDescription || "", lead:d.labLead || d.shortDescription || "", type:d.labType || "", tools:d.labTools || "",
+    tags:d.labTags || [], copy:String(d.description || "").split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean) };
+  var img = wixImg(d.image); if (img) it.img = img;
+  var g = (d.imageGallery || []).map(slide).filter(Boolean); if (g.length) it.gallery = g;
+  if (d.iframe && !/\.(mp4|webm|mov)([?#]|$)/i.test(d.iframe)) it.live = d.iframe;
+  if (d.downloadUrl) {
+    var info = String(d.downloadInfo || "").split(",").map(function(p){ return p.trim(); }).filter(Boolean);
+    it.download = { href:d.downloadUrl, file:decodeURIComponent(d.downloadUrl.split(/[?#]/)[0].split("/").pop()), size:info.shift() || "", meta:info };
+  }
+  var look = LOOKS[slug]; if (look) for (var k in look) it[k] = look[k];
+  return it;
+}
+function post(url, body, token){
+  var h = { "Content-Type":"application/json" }; if (token) h.Authorization = token;
+  return fetch(url, { method:"POST", headers:h, body:JSON.stringify(body) }).then(function(r){ if (!r.ok) throw new Error("CMS " + r.status); return r.json(); });
+}
+function loadCMS(){
+  return post("https://www.wixapis.com/oauth2/token", { clientId:CLIENT, grantType:"anonymous" }).then(function(t){
+    return post("https://www.wixapis.com/wix-data/v2/items/query", { dataCollectionId:"News", query:{ filter:{ labShow:true }, sort:[{ fieldName:"labOrder", order:"ASC" }], paging:{ limit:100 } } }, t.access_token);
+  }).then(function(r){
+    var list = (r.dataItems || []).map(function(x){ return fromCMS(x.data || {}); }).filter(Boolean);
+    if (!list.length) throw new Error("CMS empty");
+    return list;
+  });
+}
 window.addEventListener("hashchange", route);
-route();
+(function boot(){
+  var shown = null, saved = null;
+  function show(list){
+    var key = list ? JSON.stringify(list) : "backup";
+    if (key === shown) return;
+    shown = key; if (list) ITEMS = list; route();
+  }
+  try { saved = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  if (Array.isArray(saved) && saved.length) show(saved);
+  // First visit: wait briefly for the CMS, then fall back to the backup list; a late answer still replaces it.
+  var late = shown ? 0 : setTimeout(function(){ if (!shown) show(null); }, 3000);
+  loadCMS().then(function(list){
+    clearTimeout(late); show(list);
+    try { localStorage.setItem(STORE, JSON.stringify(list)); } catch (e) {}
+  }).catch(function(){ clearTimeout(late); if (!shown) show(null); });
+})();
 })();
 </script>
 </body>
