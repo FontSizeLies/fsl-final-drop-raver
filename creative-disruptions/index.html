@@ -263,6 +263,7 @@ html.emb,html.emb body{overflow:hidden}
   .tile.tall .cap b span:first-child{display:none}
   .item-meta{grid-template-columns:1fr 1fr}
   .stage-frame{aspect-ratio:4/5}
+  .stage-frame.tool{aspect-ratio:9/16}
   .tester .bar .label{width:100%}
 }
 @media (prefers-reduced-motion:reduce){
@@ -344,9 +345,9 @@ var ITEMS = [
     short:"Design the bead net for an agbê, the shaker of maracatu.",
     lead:"A pattern designer for agbê bead nets.",
     copy:["Lay out the colours of the beads that wrap an agbê, the gourd shaker played in maracatu de baque virado, and see the net come together before stringing it."],
-    tools:"v0, React", type:"Interactive tool",
+    tools:"three.js", type:"Interactive tool",
     img:"16f73c_7d748a4024494998aed9dea42b6bd95e~mv2.png",
-    live:"https://v0-agbe-bead-designer.vercel.app/" }
+    live:PAGES + "creative-disruptions/bead-shaker/" }
 ];
 
 var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -848,7 +849,7 @@ function renderItem(it){
     (hasG ? galleryHTML(it) : '') +
     (it.download ? downloadHTML(it) : '') +
     (it.font === "giraffe" ? testerHTML() : '') +
-    ((it.live || (!hasG && it.img)) ? '<section class="stage"><div class="stage-frame" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
+    ((it.live || (!hasG && it.img)) ? '<section class="stage"><div class="stage-frame' + (TOOLS[it.slug] ? ' tool' : '') + '" id="sf" style="--c:' + pal[0] + ';--ink-c:' + pal[1] + '">' +
       (it.live ? '<div class="poster">' + (it.img ? '<img alt="" src="' + MEDIA(it.img, 1600) + '" style="position:absolute;inset:0;opacity:.35">' : '') + '<button class="btn" id="play" style="position:relative">Play ' + esc(it.title) + ' →</button></div>'
                : '<img alt="' + esc(it.title) + '" src="' + MEDIA(it.img, 1600) + '">') +
       '</div>' + (it.live ? '<div class="stage-bar"><span>Runs in your browser. Sound may play.</span><a href="' + esc(it.live) + '" target="_blank" rel="noopener">Open full screen ↗</a></div>' : '') + '</section>' : '') +
@@ -1041,6 +1042,8 @@ function route(){
 //   Iframe = the live piece, Image = tile image, Image Gallery = carousel (image or video; an item's title is its caption),
 //   Download link / Download details (comma separated, file size first).
 var CLIENT = "641d7f30-8190-43c6-a186-2783071c51c3", STORE = "fsl-cd-items-1";
+// Pieces with their own toolbar get a taller frame on phones.
+var TOOLS = { "bead-shaker":1 };
 // Tile colours and type treatment that belong to one piece.
 var LOOKS = { "giraffe-typeface": { font:"giraffe", pal:["#e9a23b","#301a0d","#ca4927","0%"] } };
 function wixImg(v){ var m = /^wix:image:\/\/v1\/([^\/#]+)/.exec(v || ""); return m ? m[1] : /^https?:/.test(v || "") ? v : ""; }

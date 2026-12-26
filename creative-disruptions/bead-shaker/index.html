@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Agbê Bead Designer</title>
+<meta name="description" content="Agbê (shekere) bead pattern designer. Paint beads on a flat chart that wraps around the gourd and watch the 3D gourd update live.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&display=swap">
+<style>
+/* Plan: instrument-panel chrome in cool lilac-grey, aubergine ink, roxo (the agbê's purple bead) as the one accent.
+   Signature: the palette is a strand of beads on a cord. Render window and bead mat stay dark so colours read true. */
+:root{--bg:#E5E4EA;--card:#F6F5F9;--key:#FFFFFF;--ink:#17141F;--dim:#6C6879;--line:#CBC8D6;--acc:#6A2CC9;--accInk:#FFFFFF;--amber:#E39A1C;--mat:#1D1A26;--field:#262231;--bad:#C8302A;
+  --f:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#121018;--card:#1B1824;--key:#282433;--ink:#EFECF7;--dim:#9B97AC;--line:#353044;--acc:#A77BFF;--accInk:#140F20;--mat:#0B0910;--field:#15121D}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:14px/1.35 var(--f);font-stretch:92%;-webkit-user-select:none;user-select:none}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#app{height:100dvh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+#top{display:flex;align-items:center;gap:8px;padding:8px 12px 6px}
+#top h1{margin:0;font-size:22px;font-weight:800;font-stretch:78%;letter-spacing:-.01em;line-height:1}
+#top h1 span{display:block;font-size:10.5px;font-weight:500;font-stretch:100%;color:var(--dim);letter-spacing:0;margin-top:1px}
+#preset{flex:1;min-width:0;height:36px;border-radius:18px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-weight:600;font-size:13px;text-overflow:ellipsis}
+.rk{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--key);box-shadow:0 2px 0 var(--line);display:grid;place-items:center;padding:0;flex:none}
+.rk:active{transform:translateY(2px);box-shadow:none}
+.rk:disabled{opacity:.35}
+.rk svg,.tk svg,#tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<header id="top">
+  <h1>Agbê<span>bead designer</span></h1>
+  <select id="preset" aria-label="Start from a design"></select>
+  <button class="rk" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg></button>
+  <button class="rk" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12h2" transform="translate(0 -3)"/></svg></button>
+</header>
+
+<style>
+#mid{flex:1;min-height:0;display:flex;flex-direction:column}
+#stage{position:relative;height:var(--stageH,33dvh);min-height:0;margin:0 10px;border-radius:18px;overflow:hidden;background:#77757a;flex:none}
+#mid.nostage #stage,#mid.nostage #grip{display:none}
+#vp{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 60px rgba(0,0,0,.28)}
+#hud{position:absolute;left:10px;top:9px;z-index:2;font-size:11.5px;font-weight:600;color:#fff;background:rgba(15,12,22,.55);padding:3px 9px;border-radius:10px;backdrop-filter:blur(6px)}
+.sbar{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:6px;padding:8px 10px;overflow-x:auto;scrollbar-width:none}
+.sbar::-webkit-scrollbar{display:none}
+.pill{flex:none;height:30px;padding:0 11px;border-radius:15px;border:0;background:rgba(15,12,22,.55);color:#fff;font-size:12px;font-weight:600;backdrop-filter:blur(6px);white-space:nowrap}
+.pill.on{background:#fff;color:#17141F}
+.sbar i{flex:none;width:1px;background:rgba(255,255,255,.3);margin:5px 2px}
+#grip{height:16px;display:grid;place-items:center;touch-action:none;cursor:ns-resize;flex:none}
+#grip::before{content:"";width:44px;height:4px;border-radius:2px;background:var(--line)}
+#work{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane{display:none;flex:1;min-height:0;flex-direction:column}
+.pane.on{display:flex}
+@media (min-width:900px){
+  #mid{flex-direction:row;padding:0 10px;gap:10px}
+  #stage{height:auto;flex:1.05 1 0;min-width:0;margin:0 0 6px}
+  #grip{display:none}
+  #work{flex:1 1 0;min-width:0}
+}
+</style>
+<div id="mid">
+  <section id="stage" aria-label="3D preview">
+    <canvas id="vp"></canvas>
+    <div id="hud" class="num"></div>
+    <div class="sbar">
+      <button class="pill" data-cam="three">¾</button><button class="pill" data-cam="front">Front</button><button class="pill" data-cam="top">Neck</button><button class="pill" data-cam="bottom">Base</button>
+      <i></i>
+      <button class="pill on" id="tFollow" aria-pressed="true" title="The gourd turns as you move the chart">Follow chart</button>
+      <button class="pill" id="tPose" aria-pressed="false">Played pose</button>
+      <button class="pill" id="tShake" aria-pressed="false">Shake</button>
+      <button class="pill" id="tPaint3d" aria-pressed="false" title="Tap a bead on the gourd to paint it">Tap to paint</button>
+    </div>
+  </section>
+  <div id="grip" role="separator" aria-label="Drag to resize the preview. Double-tap to hide or show it."></div>
+
+  <section id="work">
+<style>
+#cvWrap{position:relative;flex:1;min-height:120px;margin:0 10px;border-radius:18px;overflow:hidden;background:var(--mat)}
+#chart{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#loupe{position:absolute;width:108px;height:108px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,.5);pointer-events:none;display:none;z-index:3;background:var(--mat)}
+.zk{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zk button{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:18px;font-weight:600;line-height:1;backdrop-filter:blur(6px)}
+#hint{position:absolute;left:10px;bottom:8px;right:60px;font-size:11.5px;color:rgba(255,255,255,.62);pointer-events:none}
+#strand{position:relative;display:flex;gap:2px;align-items:flex-start;padding:10px 12px 2px;overflow-x:auto;scrollbar-width:none;flex:none}
+#strand::-webkit-scrollbar{display:none}
+#strand::before{content:"";position:absolute;left:0;right:0;top:31px;height:3px;background:var(--cord,#b9ad8f);min-width:100%;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.bd{position:relative;flex:none;width:50px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .14s}
+.bd b{display:block;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 32% 27%,rgba(255,255,255,.85) 0 7%,rgba(255,255,255,0) 30%),radial-gradient(circle at 60% 70%,rgba(0,0,0,0) 40%,rgba(0,0,0,.32) 100%),var(--c);box-shadow:0 2px 3px rgba(0,0,0,.3)}
+.bd small{font-size:10.5px;font-weight:600;color:var(--dim)}
+.bd.on{transform:translateY(-5px)}
+.bd.on b{box-shadow:0 0 0 3px var(--bg),0 0 0 5.5px var(--ink),0 6px 8px rgba(0,0,0,.3)}
+.bd.on small{color:var(--ink)}
+.bd.add b{background:var(--key);border:1.5px dashed var(--dim);box-shadow:none;display:grid;place-items:center;font-size:22px;font-weight:400;color:var(--dim)}
+#tools{display:flex;gap:6px;align-items:stretch;padding:4px 10px 8px;overflow-x:auto;scrollbar-width:none;flex:none}
+#tools::-webkit-scrollbar{display:none}
+.tk{flex:none;min-width:50px;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--key);box-shadow:0 2px 0 var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 6px;font-size:10.5px;font-weight:600}
+.tk:active{transform:translateY(2px);box-shadow:none}
+.tk.on{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:0 2px 0 var(--acc)}
+.tk.sym.on{background:var(--acc);color:var(--accInk);border-color:var(--acc);box-shadow:0 2px 0 var(--ink)}
+.tk .big{font-size:17px;font-weight:800;line-height:20px;font-stretch:80%}
+#tools i{flex:none;width:1px;background:var(--line);margin:8px 2px}
+</style>
+    <div class="pane on" id="p-paint">
+      <div id="cvWrap">
+        <canvas id="chart" aria-label="Bead chart. One finger paints, two fingers move and zoom, hold to pick a colour."></canvas>
+        <canvas id="loupe"></canvas>
+        <div class="zk"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zFit" aria-label="Fit the whole net" style="font-size:12px">Fit</button></div>
+        <div id="hint">One finger paints · two fingers move and zoom · hold to pick a colour</div>
+      </div>
+      <div id="strand" aria-label="Bead colours"></div>
+      <div id="tools" role="toolbar" aria-label="Paint tools"></div>
+    </div>
+
+<style>
+.seg{display:flex;gap:4px;padding:2px 10px 8px;overflow-x:auto;scrollbar-width:none;flex:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--line);background:transparent;font-weight:600;font-size:13px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:2px 12px 24px;-webkit-overflow-scrolling:touch}
+.ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.row{background:var(--card);border-radius:14px;padding:9px 12px 8px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.row label{font-weight:600;font-size:13px}
+.row output{font-size:13px;color:var(--dim)}
+.row input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--acc)}
+.row select,.row input[type=color]{height:34px;border-radius:10px;border:1px solid var(--line);background:var(--key);padding:0 8px;max-width:190px}
+.row input[type=color]{width:64px;padding:2px}
+.row input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+.note{color:var(--dim);font-size:12.5px;line-height:1.5;margin:10px 2px;max-width:70ch;-webkit-user-select:text;user-select:text}
+.pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:10px}
+.pats button{border:2px solid transparent;border-radius:14px;background:var(--card);padding:6px 6px 5px;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;gap:4px;align-items:center}
+.pats button.on{border-color:var(--acc)}
+.pats canvas{width:100%;aspect-ratio:16/10;border-radius:8px;image-rendering:pixelated;background:var(--mat)}
+</style>
+    <div class="pane" id="p-shape">
+      <div class="seg" id="shapeSeg" role="tablist"></div>
+      <div class="scroll" id="shapeBody"></div>
+    </div>
+
+<style>
+#sheet{-webkit-user-select:text;user-select:text}
+#sheet h2{font-size:17px;font-weight:800;font-stretch:80%;margin:22px 2px 8px}
+#sheet h2:first-child{margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.stat{background:var(--card);border-radius:14px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--dim);font-weight:600}
+.stat .v{font-size:24px;font-weight:800;font-stretch:80%;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:12px;color:var(--dim);font-weight:500;font-stretch:100%}
+.tw{overflow-x:auto;background:var(--card);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--dim);font-size:11.5px;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.seq{min-width:240px;line-height:1.7}
+td.warn{color:var(--bad);font-weight:700}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
+ol.steps{margin:0;padding-left:22px;line-height:1.6;max-width:70ch}
+ol.steps li{margin-bottom:6px}
+.flag{border-left:3px solid var(--bad);padding:8px 12px;margin:8px 0;background:var(--card);border-radius:0 12px 12px 0}
+</style>
+    <div class="pane" id="p-build"><div class="scroll" id="sheet"></div></div>
+
+<style>
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.act{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--key);box-shadow:0 2px 0 var(--line);border-radius:14px;padding:11px 14px;font-weight:700;font-size:14px}
+.act:active{transform:translateY(2px);box-shadow:none}
+.act small{font-weight:500;color:var(--dim);font-size:12px}
+.act.hot{background:var(--acc);color:var(--accInk);border-color:var(--acc);box-shadow:0 2px 0 var(--ink)}
+.act.hot small{color:inherit;opacity:.8}
+#p-save h2{font-size:17px;font-weight:800;font-stretch:80%;margin:18px 2px 8px}
+#p-save h2:first-child{margin-top:2px}
+textarea{width:100%;height:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical;-webkit-user-select:text;user-select:text}
+details summary{font-weight:700;padding:10px 2px;cursor:pointer}
+</style>
+    <div class="pane" id="p-save">
+      <div class="scroll">
+        <h2>Picture</h2>
+        <div class="ctl" style="margin-bottom:8px">
+          <div class="row"><label for="resSel">Image size</label><select id="resSel"><option value="1920x1080">1920 × 1080</option><option value="2160x2160">2160 square</option><option value="1080x1350">1080 × 1350</option><option value="1080x1920">1080 × 1920</option><option value="3840x2160">3840 × 2160</option></select></div>
+        </div>
+        <div class="acts">
+          <button class="act hot" data-act="renderPNG">Save render<small>The 3D view as you see it, as a PNG</small></button>
+          <button class="act" data-act="savePattern">Save pattern image<small>The flat bead chart as a PNG</small></button>
+          <button class="act" data-act="saveSVG">Save chart for print<small>SVG with every bead</small></button>
+        </div>
+        <h2>Design</h2>
+        <div class="acts">
+          <button class="act" data-act="saveJSON">Save design<small>A .json file you can load again</small></button>
+          <button class="act" data-act="loadJSON">Load design<small>Open a saved .json</small></button>
+          <button class="act" data-act="importImg">Bring in an image<small>Wraps a picture round the net in your bead colours</small></button>
+          <button class="act" data-act="saveCSV">Save bead list<small>CSV, one line per bead</small></button>
+        </div>
+        <details hidden><summary>Send to Blender</summary>
+          <p class="note">Sets the GourdBody and ShekereNet inputs and the two bead materials in abeblend4.blend. Run it in Blender's Text Editor. Painted beads stay here.</p>
+          <textarea id="py" readonly aria-label="Blender script"></textarea>
+          <div class="acts" style="margin-top:8px"><button class="act" data-act="copyPy">Copy script</button><button class="act" data-act="savePy">Save script</button></div>
+        </details>
+        <p class="note">Your design is kept in this browser as you work.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<style>
+#tabs{display:flex;gap:4px;padding:6px 10px 8px;flex:none;border-top:1px solid var(--line);background:var(--bg)}
+#tabs button{flex:1;height:44px;border-radius:14px;border:0;background:transparent;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim)}
+#tabs button.on{background:var(--card);color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+#modal{position:fixed;inset:0;z-index:30;background:rgba(10,8,16,.5);display:none;align-items:flex-end;justify-content:center}
+#modal.on{display:flex}
+#modal .card{width:min(520px,100%);background:var(--bg);border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+#modal h3{margin:0;font-size:19px;font-weight:800;font-stretch:80%}
+#modal .qs{display:flex;gap:8px;flex-wrap:wrap}
+#modal .qs button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);padding:0}
+#modal input[type=text]{height:40px;border-radius:12px;border:1px solid var(--line);background:var(--key);padding:0 12px;width:100%;-webkit-user-select:text;user-select:text}
+#modal .btns{display:flex;gap:8px;margin-top:4px}
+#modal .btns button{flex:1;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--key);font-weight:700}
+#modal .btns .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#modal .btns .del{color:var(--bad);flex:.6}
+#toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1}
+</style>
+<nav id="tabs" aria-label="Sections">
+  <button class="on" data-pane="p-paint"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Paint</button>
+  <button data-pane="p-shape"><svg viewBox="0 0 24 24"><path d="M12 3c-1.5 0-2 1.2-2 2.5S10.500 8 9 9.500C7 11.500 6 13 6 15.500 6 19 8.500 21 12 21s6-2 6-5.500c0-2.500-1-4-3-6C13.500 8 14 6.800 14 5.500S13.500 3 12 3z"/></svg>Shape</button>
+  <button data-pane="p-build"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>Build</button>
+  <button data-pane="p-save"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Save</button>
+</nav>
+</div>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Edit bead colour"><div class="card" id="modalCard"></div></div>
+<div id="toast" role="status"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const smooth=(e0,e1,x)=>{ if(e1<=e0) return x<e0?0:1; const t=clamp((x-e0)/(e1-e0),0,1); return t*t*(3-2*t); };
+const LET="ABCDEFGH";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=(x,d)=>(+x).toFixed(d);
+const wrapd=d=>d-Math.round(d);            // signed distance on a circle of length 1
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ================= presets ================= */
+// Blender values ×10 → cm (1 Blender unit = 10 cm). Gourd from Shaker / GourdBody in abeblend4.blend.
+const GOURD_BLEND={H:40.26,R:15.25,C:.3915,Wb:.4579,Rn:.94,ns:.7184,soft:.1804,Rt:6.94,nb:0,br:.0949,thick:.9,color:"#b88a55",gloss:.35,grain:.6};
+// The base agbê: the shape JP set in the Gourd tab on 2026-12-25. Every preset starts from it.
+const GOURD_BASE={H:37.7,R:13.55,C:.41,Wb:.39,Rn:2.9,ns:.675,soft:.145,Rt:4.7,nb:1,br:.1,thick:.6,color:"#6b4513",gloss:.4,grain:.8};
+const PAL_BLEND=[{name:"White",hex:"#fafffb",fin:"satin"},{name:"Purple",hex:"#6a2498",fin:"satin"}];
+const PRESETS={
+  // Matches the agbê in maracatu_teaser_v2.blend: 26 × 36 cm gourd, 8 mm glass beads, 2,640 in a yellow and black zigzag, cord ring top and bottom.
+  "Yellow & black zigzag":{
+    gourd:{...GOURD_BASE},
+    net:{topo:"diamond",N:44,R:31,tTop:.665,tBot:.11,stagger:.5,place:"legs",perLeg:1,bottom:"ring",ringT:.09,tail:false,collar:1,gap:.2},
+    bead:{d:8,shape:"round",len:1},cord:{d:1.4,color:"#e6dcc4",knot:1.6,take:1.2,tail:14},
+    pattern:{mode:8,bands:4,a:0,b:1,seed:7,ratio:.5},
+    palette:[{name:"Yellow",hex:"#edc427",fin:"glass"},{name:"Black",hex:"#1a1a1c",fin:"glass"}]},
+  "Purple & white · traditional net":{
+    gourd:{...GOURD_BASE},
+    net:{topo:"diamond",N:24,R:15,tTop:.745,tBot:.17,stagger:.5,place:"legs",perLeg:1,bottom:"ring",ringT:.05,tail:true,collar:1.4,gap:.3},
+    bead:{d:11,shape:"round",len:1},cord:{d:2,color:"#e6dcc4",knot:3.2,take:1.6,tail:18},
+    pattern:{mode:3,bands:2,a:0,b:1,seed:7,ratio:.5},palette:PAL_BLEND.map(p=>({...p}))},
+  "Nação · red & gold chevron":{
+    gourd:{...GOURD_BASE},
+    net:{topo:"diamond",N:22,R:13,tTop:.76,tBot:.15,stagger:.5,place:"legs",perLeg:2,bottom:"ring",ringT:.06,tail:true,collar:1.5,gap:.3},
+    bead:{d:9,shape:"rondelle",len:1},cord:{d:1.8,color:"#1d1b19",knot:3,take:1.5,tail:22},
+    pattern:{mode:8,bands:3,a:0,b:1,seed:3,ratio:.5},
+    palette:[{name:"Red",hex:"#c8302a",fin:"gloss"},{name:"Yellow",hex:"#f2b81b",fin:"gloss"},{name:"Green",hex:"#1f7a43",fin:"gloss"},{name:"White",hex:"#f3efe6",fin:"gloss"}]},
+  "Knot beads · seed net":{
+    gourd:{...GOURD_BASE},
+    net:{topo:"diamond",N:28,R:16,tTop:.78,tBot:.12,stagger:.5,place:"knot",perLeg:1,bottom:"ring",ringT:.05,tail:true,collar:1.2,gap:.2},
+    bead:{d:12,shape:"barrel",len:1.05},cord:{d:1.5,color:"#cfc3a6",knot:2.6,take:1.4,tail:16},
+    pattern:{mode:5,bands:2,a:0,b:1,seed:5,ratio:.5},
+    palette:[{name:"Seed",hex:"#6b5240",fin:"seed"},{name:"Bone",hex:"#e8dcc5",fin:"matte"},{name:"Indigo",hex:"#2a3e8f",fin:"glass"}]},
+  "Straight grid · purple & white":{
+    gourd:{...GOURD_BASE},
+    net:{topo:"grid",N:37,R:33,tTop:.745,tBot:.196,stagger:.29,place:"legs",perLeg:1,bottom:"open",ringT:.05,tail:false,collar:1.2,gap:0},
+    bead:{d:8.7,shape:"round",len:1},cord:{d:2,color:"#d8d2c4",knot:3,take:1.5,tail:18},
+    pattern:{mode:3,bands:1,a:0,b:1,seed:7,ratio:.5},palette:PAL_BLEND.map(p=>({...p}))},
+};
+const VIEW0={bg:"teaser",exposure:1,light:35,res:"1920x1080",follow:true,pose:false};
+const PAINT0={slot:1,tool:"pencil",repeat:1,mh:false,mv:false};
+let S=null;
+function loadPreset(name){ const p=clone(PRESETS[name]); S={...p,name,paint:{...PAINT0},over:{},view:{...VIEW0}}; }
+function adopt(d){ // a saved design (this version or fsl-agbe-builder/1)
+  const base=clone(PRESETS["Purple & white · traditional net"]);
+  S={...base,...d,paint:{...PAINT0,...(d.paint||{})},view:{...VIEW0,...(d.view||{})},over:d.over||{}};
+  for(const k of ["gourd","net","bead","cord","pattern"]) S[k]={...base[k],...d[k]};
+  if(!BGS[S.view.bg]) S.view.bg="teaser";
+  if(!TOOLS.some(t=>t[0]===S.paint.tool)) S.paint.tool="pencil";
+  if(!Array.isArray(S.palette)||!S.palette.length) S.palette=base.palette;
+  S.paint.slot=Math.min(S.paint.slot|0,S.palette.length-1);
+}
+
+/* ================= gourd profile: exact port of Gourd_Body ================= */
+function prof(t){
+  const g=S.gourd;
+  const d=(t-g.C)/g.Wb, body=g.R*Math.sqrt(Math.max(0,1-d*d));
+  const x=clamp((t-g.ns)/Math.max(.001,1-g.ns),0,1);
+  const neck=g.Rn+(g.Rt-g.Rn)*smooth(g.ns,1,t)+(g.nb||0)*Math.sin(Math.PI*x*x);   // nb: the swell a real neck has below the cut
+  const rm=body+(neck-body)*smooth(g.ns-g.soft,g.ns+g.soft,t);
+  const u=clamp(t/Math.max(.001,g.br),0,1);
+  return rm*Math.sqrt(u*(2-u));
+}
+// rolled rim: the cut edge is rounded over, half the shell each side
+function lipOff(t){ const g=S.gourd, lr=Math.min(g.thick/2,prof(1)*.45), q=clamp((t-(1-lr/g.H))/(lr/g.H),0,1); return lr*(1-Math.sqrt(1-q*q)); }
+let ST=null;
+function buildArc(){
+  const M=600,H=S.gourd.H, ts=[],ss=[]; let s=0,pr=prof(0),pz=0;
+  for(let i=0;i<=M;i++){const t=i/M,r=prof(t),z=t*H; if(i) s+=Math.hypot(r-pr,z-pz); ts.push(t); ss.push(s); pr=r; pz=z;}
+  ST={ts,ss,M};
+}
+const sOf=t=>{const f=clamp(t,0,1)*ST.M,i=Math.min(ST.M-1,Math.floor(f)),k=f-i;return ST.ss[i]+(ST.ss[i+1]-ST.ss[i])*k;};
+function tOfS(s){const a=ST.ss; s=clamp(s,0,a[ST.M]); let lo=0,hi=ST.M; while(hi-lo>1){const m=(lo+hi)>>1; if(a[m]<s) lo=m; else hi=m;} const k=(s-a[lo])/((a[hi]-a[lo])||1); return (lo+k)/ST.M;}
+function normalAt(t){
+  const e=1e-3,t0=Math.max(0,t-e),t1=Math.min(1,t+e); const dr=(prof(t1)-prof(t0))/(t1-t0), dz=S.gourd.H;
+  const L=Math.hypot(dz,dr)||1; return [dz/L,-dr/L];
+}
+function surf(u,t,lift,v){ const r=prof(t),[nr,nz]=normalAt(t),a=u*Math.PI*2,rr=Math.max(0,r+lift*nr); return v.set(rr*Math.cos(a),t*S.gourd.H+lift*nz,rr*Math.sin(a)); }
+
+/* ================= base patterns: Shekere_Net modes 0–7 + two extra ================= */
+const MODES=["Solid","Bands","Checker","Diamond","Diagonal","Rings","Dither","Sectors","Zigzag","Random"];
+function patOf(r,c,R,N,mode=S.pattern.mode){
+  const p=S.pattern, b=Math.max(1,p.bands|0);
+  const fm=(a,n)=>((a%n)+n)%n, fd=(a,n)=>Math.floor(a/n);
+  switch(mode|0){
+    case 0: return 0;
+    case 1: return fm(Math.trunc(r/b),2);
+    case 2: return fm(r+c,2);
+    case 3: {const D=Math.max(b,2); return fm(fd(r+c,D)+fd(r-c+N,D),2);}
+    case 4: {const D=Math.max(b,2); return fm(fd(r+c,D),2);}
+    case 5: {const D=Math.max(b,2); const dc=Math.abs(c-fd(N,2)); return fm(fd(Math.abs(r-fd(R,2))+Math.min(dc,N-dc),D),2);}
+    case 6: return (r/R)>(fm(c*13+r*7,16)/16)?1:0;
+    case 7: {const P=Math.max(b,3); return fm(fd(c*2*P,N),2);}
+    case 8: {const D=Math.max(b,2); return fm(fd(r+Math.abs(fm(c,2*D)-D),D),2);}
+    case 9: {let h=(r*374761393+c*668265263+(p.seed|0)*2246822519)>>>0; h=Math.imul(h^(h>>>13),1274126177)>>>0; return ((h&0xffff)/65535)<p.ratio?1:0;}
+  }
+  return 0;
+}
+
+/* ================= net construction ================= */
+let NET=null;
+function buildNet(){
+  buildArc();
+  const n=S.net,N=Math.max(3,n.N|0),R=Math.max(2,n.R|0),per=Math.max(1,n.perLeg|0);
+  const nodes=[],segs=[],beads=[],knots=[],chains=[];
+  const add=(u,t,ry,type)=>{nodes.push({u,t,ry,type});return nodes.length-1;};
+  const tTop=Math.max(n.tTop,n.tBot+.05), sTop=sOf(tTop), sBot=sOf(Math.min(n.tBot,tTop-.05));
+  const rowT=r=>tOfS(sTop-(sTop-sBot)*(R>1?r/(R-1):0));
+  const collarT=tOfS(Math.min(sOf(.995),sTop+n.collar));
+  const ringT=Math.min(n.ringT,tOfS(sBot)-.02);
+  function chain(a,b,k,meta){
+    const A=nodes[a],B=nodes[b]; let du=B.u-A.u; if(du>.5)du-=1; if(du<-.5)du+=1;
+    let prev=a; const list=[a];
+    for(let i=0;i<k;i++){const f=(i+1)/(k+1); const id=add(A.u+du*f,A.t+(B.t-A.t)*f,A.ry+(B.ry-A.ry)*f,"bead");
+      beads.push({node:id,prev:null,next:null,key:meta.key+"_"+i,sub:i,pr:meta.pr(i),pc:meta.pc,row:meta.row,leg:true}); list.push(id); segs.push([prev,id]); prev=id;}
+    segs.push([prev,b]); list.push(b);
+    for(let j=1;j<list.length-1;j++){const bd=beads[beads.length-(list.length-2)+(j-1)]; bd.prev=list[j-1]; bd.next=list[j+1];}
+    chains.push({row:meta.row,kind:meta.kind,list});
+  }
+  let rows,cols;
+  if(n.topo==="diamond"){
+    const K=[],E=[];
+    for(let r=0;r<R;r++){K[r]=[];E[r]=[];const t=rowT(r);
+      for(let c=0;c<N;c++){const u=(c+.5*(r%2))/N; const k=add(u,t,r,"knot"); K[r][c]=k; knots.push(k); E[r][c]=k;
+        if(n.place==="knot"){
+          const tb=tOfS(sOf(t)+(S.bead.d*S.bead.len/20+S.cord.knot/20+.05));
+          const b=add(u,tb,r-.28,"bead"); E[r][c]=b; segs.push([b,k]);
+          beads.push({node:b,prev:null,next:null,key:"K"+r+"_"+c,sub:0,pr:r,pc:c,row:r,leg:false,tan:true});
+        }}}
+    for(let c=0;c<N;c++) for(const sd of [-1,1]){const a=add(c/N+sd*.12/N,collarT,-.7,"anchor"); segs.push([a,E[0][c]]); chains.push({row:-1,kind:"collar",list:[a,E[0][c]]});}
+    const legBeads=n.place==="legs"?per:0;
+    for(let r=0;r<R-1;r++) for(let c=0;c<N;c++){
+      const odd=r%2, L=odd?c:(c-1+N)%N, Rt=odd?(c+1)%N:c;
+      chain(K[r][c],E[r+1][L],legBeads,{key:"L"+r+"_"+(2*c),pr:i=>r*legBeads+i,pc:2*c,row:r,kind:"leg"});
+      chain(K[r][c],E[r+1][Rt],legBeads,{key:"L"+r+"_"+(2*c+1),pr:i=>r*legBeads+i,pc:2*c+1,row:r,kind:"leg"});
+    }
+    if(n.place==="legs"){rows=(R-1)*per;cols=2*N;} else {rows=R;cols=N;}
+    NET={K};
+  } else {
+    const V=[];
+    for(let r=0;r<R;r++){V[r]=[];const t=rowT(r);for(let c=0;c<N;c++){const k=add((c+(r%2)*n.stagger)/N,t,r,"knot");V[r][c]=k;knots.push(k);}}
+    for(let c=0;c<N;c++){const a=add(V[0][c]?nodes[V[0][c]].u:0,collarT,-.7,"anchor"); segs.push([a,V[0][c]]); chains.push({row:-1,kind:"collar",list:[a,V[0][c]]});}
+    for(let r=0;r<R;r++) for(let c=0;c<N;c++){
+      chain(V[r][c],V[r][(c+1)%N],per,{key:"H"+r+"_"+c,pr:()=>r,pc:c,row:r,kind:"ring"});
+      if(r<R-1) chain(V[r][c],V[r+1][c],per,{key:"V"+r+"_"+c,pr:()=>r,pc:c,row:r,kind:"drop"});
+    }
+    rows=R;cols=N; NET={V};
+  }
+  const last=n.topo==="diamond"?NET.K[R-1]:NET.V[R-1], ringAnchors=[];
+  if(n.bottom==="ring"){
+    for(let c=0;c<N;c++){const k=last[c]; for(const sd of (n.topo==="diamond"?[-1,1]:[0])){const a=add(nodes[k].u+sd*.12/N,ringT,R-1+.85,"anchor"); segs.push([k,a]); ringAnchors.push(a); chains.push({row:R,kind:"base",list:[k,a]});}}
+  }
+  Object.assign(NET,{nodes,segs,beads,knots,chains,rows,cols,N,R,per,collarT,ringT,rowT,ringAnchors,tTop});
+  buildLattice();
+}
+
+/* ================= lattice: the net as a pixel grid =================
+   Every bead gets a level L (row on the chart) and an evenly spaced chart position du, so each level is a clean
+   row of cells. Levels may sit half a cell apart (brick), exactly as the beads do on the gourd. */
+let LAT=null;
+function buildLattice(){
+  const lv=new Map();
+  NET.beads.forEach((b,i)=>{const n=NET.nodes[b.node]; b.u=((n.u%1)+1)%1; const k=Math.round(n.ry*1000); if(!lv.has(k)) lv.set(k,[]); lv.get(k).push(i);});
+  const levels=[...lv.keys()].sort((a,b)=>a-b).map(k=>lv.get(k).sort((a,b)=>NET.beads[a].u-NET.beads[b].u));
+  const cols=Math.max(1,...levels.map(l=>l.length)), off=[];
+  levels.forEach((l,L)=>{ const n=l.length; let m=0; l.forEach((bi,j)=>m+=wrapd(NET.beads[bi].u-(j+.5)/n)); m/=n; off[L]=m;
+    l.forEach((bi,j)=>{const b=NET.beads[bi]; b.L=L; b.j=j; b.du=(((j+.5)/n+m)%1+1)%1;}); });
+  LAT={levels,cols,n:levels.length,off};
+  // neighbours for flood fill
+  LAT.nbr=NET.beads.map(()=>[]);
+  levels.forEach((l,L)=>l.forEach((bi,j)=>{ const b=NET.beads[bi], out=LAT.nbr[bi], n=l.length;
+    if(n>1){out.push(l[(j+1)%n]); if(n>2) out.push(l[(j-1+n)%n]);}
+    for(const LL of [L-1,L+1]){ const m=levels[LL]; if(!m) continue; const i=nearIdx(b.du,LL);
+      for(const q of [i-1,i,i+1]){ const o=m[((q%m.length)+m.length)%m.length]; if(Math.abs(wrapd(NET.beads[o].du-b.du))<=.75/m.length&&!out.includes(o)) out.push(o); } }
+  }));
+}
+function nearIdx(u,L){ const l=LAT.levels[L], n=l.length; return Math.round((((u-LAT.off[L])%1+1)%1)*n-.5); }
+function beadAt(u,L,tol=.56){ const l=LAT.levels[L]; if(!l) return -1; const n=l.length, i=((nearIdx(u,L)%n)+n)%n, bi=l[i];
+  return Math.abs(wrapd(NET.beads[bi].du-u))<=tol/n?bi:-1; }
+
+/* ================= THREE scene, lit like the teaser rig ================= */
+const cv=$("#vp");
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true,alpha:true});
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer);
+function studioEnv(){ // warm key softbox upper front-left, cool rim behind, soft fill, grey world: v2_key / v2_rim / v2_fill
+  const s=new THREE.Scene(); s.background=new THREE.Color(.075,.074,.072);
+  const panel=(w,h,rgb,k,pos)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(rgb[0]*k,rgb[1]*k,rgb[2]*k),side:THREE.DoubleSide,toneMapped:false})); m.position.set(...pos); m.lookAt(0,0,0); s.add(m);};
+  panel(6,6,[1,.96,.9],16,[-6,8,7]);
+  panel(4,7,[.85,.92,1],7,[2,6,-9]);
+  panel(7,7,[1,1,1],1.1,[9,3,4]);
+  panel(14,3,[1,.95,.9],.5,[0,-6,6]);
+  const t=pmrem.fromScene(s,.035).texture; s.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}}); return t;
+}
+scene.environment=studioEnv();
+const camera=new THREE.PerspectiveCamera(27,1,1,3000);
+const controls=new OrbitControls(camera,cv); controls.enableDamping=true; controls.dampingFactor=.09; controls.rotateSpeed=.8;
+const key=new THREE.DirectionalLight(0xfff4e4,3.4); key.castShadow=true; key.shadow.mapSize.set(2048,2048); key.shadow.radius=5;
+Object.assign(key.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:400}); key.shadow.bias=-.0004; key.shadow.normalBias=.03;
+const rim=new THREE.DirectionalLight(0xd8e8ff,1.5);
+scene.add(key,key.target,rim,rim.target,new THREE.HemisphereLight(0xffffff,0x40382e,.18));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.ShadowMaterial({opacity:.38}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+// scene > tilt (pose) > unt > pivot (shake) > body > spin (follows the chart)
+const tilt=new THREE.Group(), unt=new THREE.Group(), pivot=new THREE.Group(), body=new THREE.Group(), spin=new THREE.Group();
+scene.add(tilt); tilt.add(unt); unt.add(pivot); pivot.add(body); body.add(spin);
+let dirty=true; const touch=()=>{dirty=true;}; controls.addEventListener("change",touch);
+
+const BGS={teaser:{label:"Studio grey",c:["#a5a39e","#69676a"]},hall:{label:"Dark hall",c:["#2c2a33","#08080a"]},paper:{label:"Paper",c:["#f6f4ef","#d3d0c8"]},clear:{label:"Transparent",c:null}};
+function backdropPaint(x,w,h){ const b=BGS[S.view.bg].c; if(!b) return; const g=x.createRadialGradient(w/2,h*.42,0,w/2,h*.42,Math.max(w,h)*.72); g.addColorStop(0,b[0]); g.addColorStop(1,b[1]); x.fillStyle=g; x.fillRect(0,0,w,h); }
+function setBg(){ const b=BGS[S.view.bg].c; $("#stage").style.background=b?`radial-gradient(120% 95% at 50% 42%,${b[0]},${b[1]})`:"repeating-conic-gradient(#8a8890 0 25%,#77757c 0 50%) 0 0/22px 22px"; ground.material.opacity=S.view.bg==="hall"?.5:S.view.bg==="paper"?.24:.36; }
+
+// seeded, horizontally tileable canvas noise for the gourd skin
+function rng(seed){return ()=>((seed=Math.imul(seed^(seed>>>15),2246822519)+374761393)>>>0)/4294967296;}
+function gourdTex(hex,grain){
+  const W=1024,Hh=512,c=document.createElement("canvas"); c.width=W; c.height=Hh; const x=c.getContext("2d"), rnd=rng(11);
+  const bc=document.createElement("canvas"); bc.width=W; bc.height=Hh; const bx=bc.getContext("2d"); bx.fillStyle="#808080"; bx.fillRect(0,0,W,Hh);
+  x.fillStyle=hex; x.fillRect(0,0,W,Hh);
+  const blob=(ctx,px,py,r,col)=>{for(const o of [-W,0,W]){const g=ctx.createRadialGradient(px+o,py,0,px+o,py,r); g.addColorStop(0,col); g.addColorStop(1,col.replace(/[\d.]+\)$/,"0)")); ctx.fillStyle=g; ctx.fillRect(px+o-r,py-r,2*r,2*r);}};
+  for(let i=0;i<60*grain;i++){ const r=40+rnd()*150, a=.05+.1*rnd(); blob(x,rnd()*W,rnd()*Hh,r,rnd()<.55?`rgba(96,58,22,${a})`:`rgba(255,232,190,${a})`); }   // large tonal drift, like the noise ramp on v2_gourd
+  for(let i=0;i<340*grain;i++){ const px=rnd()*W, w=.6+rnd()*2.2, a=.02+rnd()*.05; x.fillStyle=rnd()<.5?`rgba(70,38,12,${a})`:`rgba(255,238,205,${a})`; x.fillRect(px,0,w,Hh); }
+  for(let i=0;i<900*grain;i++){ const r=.8+rnd()*3.2; blob(x,rnd()*W,rnd()*Hh,r,`rgba(72,40,14,${.12+.25*rnd()})`); }                    // freckles
+  for(let i=0;i<2600;i++){ const r=1.5+rnd()*7; blob(bx,rnd()*W,rnd()*Hh,r,rnd()<.5?`rgba(40,40,40,${.25*rnd()})`:`rgba(215,215,215,${.25*rnd()})`); }
+  for(let i=0;i<90;i++){ const r=30+rnd()*90; blob(bx,rnd()*W,rnd()*Hh,r,rnd()<.5?"rgba(60,60,60,.12)":"rgba(200,200,200,.12)"); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+  const b=new THREE.CanvasTexture(bc); b.wrapS=b.wrapT=THREE.RepeatWrapping; return [t,b];
+}
+const gourdMat=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.52,clearcoat:.05,clearcoatRoughness:.25,bumpScale:1.6});
+let gourdMesh=null;
+function buildGourd(){
+  const g=S.gourd,H=g.H,M=320,pts=[];
+  for(let i=0;i<=M;i++){const t=i/M; pts.push(new THREE.Vector2(Math.max(i?.0005:0,prof(t)-lipOff(t)),t*H));}
+  const tin=Math.min(.98,g.thick/H);
+  for(let i=M;i>=0;i--){const t=tin+(1-tin)*i/M; pts.push(new THREE.Vector2(Math.max(.0005,prof(t)-g.thick+lipOff(t)),t*H));}
+  pts.push(new THREE.Vector2(0,g.thick));
+  const geo=new THREE.LatheGeometry(pts,144);
+  const cnt=geo.attributes.position.count, col=new Float32Array(cnt*3), per=pts.length;
+  for(let j=0;j<cnt;j++){const k=j%per; const v=k<=M?1:.3; col.set([v,v*.92,v*.84],j*3);}
+  geo.setAttribute("color",new THREE.BufferAttribute(col,3));
+  if(gourdMesh){spin.remove(gourdMesh);gourdMesh.geometry.dispose();}
+  gourdMesh=new THREE.Mesh(geo,gourdMat); gourdMesh.castShadow=gourdMesh.receiveShadow=true; spin.add(gourdMesh);
+  updateGourdMat();
+}
+function updateGourdMat(){
+  const g=S.gourd; gourdMat.map?.dispose(); gourdMat.bumpMap?.dispose();
+  [gourdMat.map,gourdMat.bumpMap]=gourdTex(g.color,g.grain);
+  gourdMat.roughness=.6-.42*g.gloss; gourdMat.clearcoat=g.gloss*.9; gourdMat.needsUpdate=true; touch();
+}
+
+function beadGeo(shape,len,q,rs){
+  const h=.15,P=[];
+  const push=(x,y)=>P.push(new THREE.Vector2(Math.max(h,x),y*len));
+  if(shape==="round"||shape==="seed"){const y0=Math.sqrt(.25-h*h); for(let i=0;i<=q;i++){const y=-y0+2*y0*i/q; push(Math.sqrt(Math.max(0,.25-y*y)),y);}}
+  else if(shape==="rondelle"){for(let i=0;i<=q;i++){const a=-Math.PI/2+.25+(Math.PI-.5)*i/q; push(.5*Math.cos(a),.3*Math.sin(a));}}
+  else if(shape==="barrel"){for(let i=0;i<=q;i++){const y=-.5+i/q; push(.36+.14*Math.cos(y*Math.PI*.9),y*1.05);}}
+  else if(shape==="tube"){const r=.5,c=.12,y=.55; P.push(new THREE.Vector2(h,-y*len)); for(let i=0;i<=6;i++){const a=-Math.PI/2+Math.PI/2*i/6; push(r-c+c*Math.cos(a),-y+c+c*Math.sin(a));} for(let i=0;i<=6;i++){const a=Math.PI/2*i/6; push(r-c+c*Math.cos(a),y-c+c*Math.sin(a));}}
+  else if(shape==="bicone"){push(h,-.5);push(.5,0);push(h,.5);}
+  P.push(new THREE.Vector2(h,P[0].y));
+  const geo=new THREE.LatheGeometry(P,rs); geo.computeVertexNormals(); return geo;
+}
+const PM=o=>new THREE.MeshPhysicalMaterial(o);
+const FIN={
+  gloss:{label:"Gloss plastic",m:()=>PM({roughness:.2,clearcoat:.8,clearcoatRoughness:.1}),rho:1.15},
+  glass:{label:"Glass",m:()=>PM({roughness:.08,clearcoat:1,clearcoatRoughness:.03,ior:1.52,envMapIntensity:1.25}),rho:2.5},   // v2_bead_a / v2_bead_b
+  matte:{label:"Matte",m:()=>PM({roughness:.72}),rho:1.15},
+  satin:{label:"Satin metallic",m:()=>PM({roughness:.5,metalness:.65}),rho:1.2},
+  pearl:{label:"Pearl",m:()=>PM({roughness:.28,metalness:.2,iridescence:.8,iridescenceIOR:1.6,clearcoat:.6}),rho:1.2},
+  metal:{label:"Metal",m:()=>PM({roughness:.22,metalness:1}),rho:2.7},
+  wood:{label:"Wood",m:()=>PM({roughness:.62,sheen:.3}),rho:.7},
+  seed:{label:"Natural seed",m:()=>PM({roughness:.34,clearcoat:.4,sheen:.4}),rho:.95},
+};
+const finMats={}; for(const k in FIN) finMats[k]=FIN[k].m();
+const netGroup=new THREE.Group(); spin.add(netGroup);
+let beadMeshes=[], cordMesh=null, knotMesh=null, extras=[];
+function twistTex(){ const c=document.createElement("canvas"); c.width=c.height=64; const x=c.getContext("2d"); x.fillStyle="#808080"; x.fillRect(0,0,64,64); x.strokeStyle="#262626"; x.lineWidth=6; for(let i=-64;i<128;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i+64,64);x.stroke();} const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(2,2); return t; }
+const cordMat=new THREE.MeshStandardMaterial({roughness:.9,bumpMap:twistTex(),bumpScale:.8});
+const V3=()=>new THREE.Vector3();
+let POS=[];
+function nodePositions(){
+  const lift={bead:S.bead.d/20+S.net.gap/10,knot:S.cord.knot/20+S.net.gap/10,anchor:S.cord.d/20+S.net.gap/10};
+  POS=NET.nodes.map(nd=>surf(((nd.u%1)+1)%1,nd.t,lift[nd.type],V3()));
+}
+function buildNetMeshes(){
+  for(const m of [cordMesh,knotMesh,...extras]) if(m){netGroup.remove(m); m.geometry.dispose(); if(m.userData.mat) m.material.dispose();}
+  extras=[];
+  nodePositions();
+  const n=S.net,cr=S.cord.d/20;
+  const segs=NET.segs.slice();
+  if(n.bottom==="ring"&&n.tail&&NET.ringAnchors.length){
+    const top=new THREE.Vector3(0,-1.6,0), wl=3.2, wr=Math.max(cr*1.4,Math.sqrt(NET.ringAnchors.length)*cr*1.15);
+    const ti=POS.length; POS.push(top); NET.ringAnchors.forEach(a=>segs.push([a,ti]));
+    const whip=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr*1.08,wl,20,1),new THREE.MeshStandardMaterial({color:S.cord.color,roughness:.85}));
+    whip.userData.mat=true; whip.position.set(0,top.y-wl/2,0); whip.castShadow=true; netGroup.add(whip); extras.push(whip);
+    const m=NET.ringAnchors.length, base=top.y-wl;
+    for(let i=0;i<m;i++){const a=i/m*Math.PI*2+.3, rr=wr*.7; const p0=POS.push(new THREE.Vector3(Math.cos(a)*rr,base,Math.sin(a)*rr))-1;
+      const sp=.18+.5*((i*37%11)/11), L=S.cord.tail; const p1=POS.push(new THREE.Vector3(Math.cos(a)*(rr+L*sp*.35),base-L*(1-sp*.2),Math.sin(a)*(rr+L*sp*.35)))-1; segs.push([p0,p1]);}
+  }
+  const cyl=new THREE.CylinderGeometry(1,1,1,8,1,true);
+  cordMesh=new THREE.InstancedMesh(cyl,cordMat,segs.length); cordMat.color.set(S.cord.color);
+  const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),D=V3(),Mid=V3(),Sc=V3();
+  segs.forEach(([a,b],i)=>{const A=POS[a],B=POS[b]; D.subVectors(B,A); const L=D.length()||1e-4; D.divideScalar(L); Q.setFromUnitVectors(UP,D); Mid.addVectors(A,B).multiplyScalar(.5); Sc.set(cr,L+cr*.6,cr); M4.compose(Mid,Q,Sc); cordMesh.setMatrixAt(i,M4);});
+  cordMesh.castShadow=true; netGroup.add(cordMesh);
+  const kg=new THREE.IcosahedronGeometry(1,2);
+  knotMesh=new THREE.InstancedMesh(kg,cordMat,NET.knots.length);
+  const kr=S.cord.knot/20;
+  NET.knots.forEach((k,i)=>{const nd=NET.nodes[k],[nr,nz]=normalAt(nd.t),a=nd.u*Math.PI*2; D.set(nr*Math.cos(a),nz,nr*Math.sin(a)); Q.setFromUnitVectors(UP,D); Sc.set(kr,kr*.72,kr); M4.compose(POS[k],Q,Sc); knotMesh.setMatrixAt(i,M4);});
+  knotMesh.castShadow=true; netGroup.add(knotMesh);
+  const ring=(t,lift)=>{const r=prof(t),[nr,nz]=normalAt(t),R=r+lift*nr; const m=new THREE.Mesh(new THREE.TorusGeometry(R,cr*1.35,10,Math.max(64,NET.N*4)),cordMat); m.rotation.x=Math.PI/2; m.position.y=t*S.gourd.H+lift*nz; m.castShadow=true; netGroup.add(m); extras.push(m);};
+  ring(NET.collarT,cr*1.3);
+  if(n.bottom==="ring") ring(NET.ringT,cr*1.3);
+  NET.beads.forEach(b=>{
+    if(b.tan){const nd=NET.nodes[b.node]; const p0=surf(nd.u,Math.max(0,nd.t-.004),0,V3()),p1=surf(nd.u,Math.min(1,nd.t+.004),0,V3()); b.dir=p1.sub(p0).normalize();}
+    else b.dir=V3().subVectors(POS[b.next],POS[b.prev]).normalize();
+  });
+  layoutBeads();
+}
+let beadGeoCache=null;
+const hash01=i=>{let h=Math.imul(i+1,2654435761)>>>0; h=Math.imul(h^(h>>>15),2246822519)>>>0; return (h&0xffff)/65535;};
+const CC=new THREE.Color();
+function beadColor(b,i){ CC.set(S.palette[b.ci].hex); CC.offsetHSL(0,(hash01(i+7)-.5)*.05,(hash01(i)-.5)*.055); return CC; }   // small bead-to-bead variation, like the per-object hue shift in the render
+function layoutBeads(){
+  for(const m of beadMeshes) netGroup.remove(m);
+  beadMeshes=[];
+  beadGeoCache?.dispose();
+  const nB=NET.beads.length, det=nB>1800?[10,14]:nB>900?[14,18]:[22,26];
+  beadGeoCache=beadGeo(S.bead.shape,S.bead.len,det[0],S.bead.shape==="bicone"?Math.max(16,det[1]):det[1]);
+  const groups={}; NET.beads.forEach((b,i)=>{const f=(S.palette[b.ci]||S.palette[0]).fin; b.fin=f; (groups[f]=groups[f]||[]).push(i);});
+  const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0);
+  const d=S.bead.d/10*(S.bead.shape==="seed"?.8:1), Sc=new THREE.Vector3();
+  for(const f in groups){
+    const ids=groups[f], m=new THREE.InstancedMesh(beadGeoCache,finMats[f]||finMats.gloss,ids.length);
+    ids.forEach((bi,j)=>{const b=NET.beads[bi]; Q.setFromUnitVectors(UP,b.dir); const s=d*(1+(hash01(bi+3)-.5)*.05); Sc.set(s,s,s); M4.compose(POS[b.node],Q,Sc); m.setMatrixAt(j,M4); m.setColorAt(j,beadColor(b,bi)); b.m=m; b.mj=j; b.shown=b.ci;});
+    m.userData.slots=ids; m.castShadow=true; m.receiveShadow=true; netGroup.add(m); beadMeshes.push(m);
+  }
+  touch();
+}
+function recolor3D(){ // fast path: only touch the beads that changed; rebuild when a bead moves to another finish
+  let rebuild=false;
+  NET.beads.forEach((b,i)=>{ if(b.shown===b.ci) return; if((S.palette[b.ci]||S.palette[0]).fin!==b.fin){rebuild=true;return;} b.m.setColorAt(b.mj,beadColor(b,i)); b.m.instanceColor.needsUpdate=true; b.shown=b.ci; });
+  if(rebuild) layoutBeads(); else touch();
+}
+function computeColors(){
+  const {rows,cols}=NET, nP=S.palette.length, dia=S.net.topo==="diamond";
+  const A=Math.min(S.pattern.a,nP-1),B=Math.min(S.pattern.b,nP-1);
+  for(const b of NET.beads){const o=S.over[b.key];
+    b.ci=(o!=null&&o<nP)?o:((dia?patOf(b.L,b.j,LAT.n,LAT.levels[b.L].length):patOf(b.pr,b.pc,rows,cols))?B:A);}
+}
+
+/* ================= camera / lighting / loop ================= */
+let spinNow=0, spinTo=0, clock=0, shake=false, tiltNow=0;
+function sceneBox(){ const H=S.gourd.H, R=S.gourd.R+S.bead.d/10+.5; const low=(S.net.bottom==="ring"&&S.net.tail)?-(3.2+1.6+S.cord.tail):0; return {H,R,low}; }
+function placeCamera(view){
+  const {H,R,low}=sceneBox(), pose=S.view.pose, cy=H/2;
+  tilt.position.set(0,cy,0); unt.position.set(0,-cy,0);
+  const hExt=pose?2*R*1.25:(H-low), wExt=pose?(H-low*.6):2*R, mid=pose?cy:(H+low)/2;
+  ground.position.y=pose?cy-R-3:low-.2;
+  controls.target.set(0,mid,0);
+  if(view){
+    const vf=camera.fov*Math.PI/360, hf=Math.atan(Math.tan(vf)*camera.aspect);
+    const dist=Math.max(hExt/2/Math.tan(vf),wExt/2/Math.tan(hf))*1.2+R;
+    const dirs={front:[0,.06,1],three:[.62,.36,.9],top:[.2,1.4,.5],bottom:[.25,-.9,.6]};
+    camera.position.copy(controls.target).add(new THREE.Vector3(...dirs[view]).normalize().multiplyScalar(dist));
+    ground.visible=view!=="bottom";
+  }
+  updateLight(); touch();
+}
+function updateLight(){ const a=S.view.light*Math.PI/180, H=S.gourd.H; key.position.set(Math.cos(a)*90,H+85,Math.sin(a)*90); key.target.position.set(0,H/2,0);
+  rim.position.set(-Math.cos(a)*70,H+30,-Math.sin(a)*70); rim.target.position.set(0,H/2,0); renderer.toneMappingExposure=S.view.exposure*.8; setBg(); touch(); }
+function resize(){ const w=cv.clientWidth,h=cv.clientHeight; if(!w||!h) return; renderer.setPixelRatio(Math.min(2,devicePixelRatio||1)); renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); touch(); }
+function loop(){
+  requestAnimationFrame(loop);
+  if(document.hidden||!cv.clientWidth||window.__freeze3d) return;
+  const tt=S.view.pose?-1.18:0; if(Math.abs(tt-tiltNow)>.002){tiltNow+=(tt-tiltNow)*.14; dirty=true;} else tiltNow=tt; tilt.rotation.z=tiltNow;
+  if(S.view.follow){ const d=Math.atan2(Math.sin(spinTo-spinNow),Math.cos(spinTo-spinNow)); if(Math.abs(d)>.002){spinNow+=d*.16; dirty=true;} }
+  spin.rotation.y=spinNow;
+  if(shake){clock+=.016; const py=S.gourd.H*.8; body.position.set(0,-py,0); pivot.position.set(0,py,0); pivot.rotation.z=Math.sin(clock*7.5)*.16; pivot.rotation.x=Math.sin(clock*3.7)*.05; dirty=true;}
+  controls.update();
+  if(dirty){dirty=false; renderer.render(scene,camera);}
+}
+function stopShake(){ shake=false; pivot.rotation.set(0,0,0); pivot.position.set(0,0,0); body.position.set(0,0,0); touch(); }
+
+/* ================= chart: the pixel canvas ================= */
+const ch=$("#chart"), cx=ch.getContext("2d"), wrapEl=$("#cvWrap"), loupe=$("#loupe"), lx=loupe.getContext("2d");
+const V={z:20,ox:0,oy:0,minZ:4,init:false,w:0,h:0};
+const MAXZ=56;
+function fitView(reset){
+  const r=wrapEl.getBoundingClientRect(); V.w=r.width; V.h=r.height; if(!V.w||!V.h||!LAT) return;
+  V.minZ=Math.max(2.5,V.w/LAT.cols);
+  if(reset||!V.init){ V.z=clamp(Math.min((V.h-16)/LAT.n,30),V.minZ,MAXZ); V.ox=-V.w*.06; V.oy=0; V.init=true; }
+  clampView();
+}
+function clampView(){
+  V.z=clamp(V.z,V.minZ,MAXZ); const Hc=LAT.n*V.z, Wc=LAT.cols*V.z;
+  V.oy=Hc<=V.h?-(V.h-Hc)/2:clamp(V.oy,-10,Hc-V.h+10);
+  if(!stroke) V.ox=((V.ox%Wc)+Wc)%Wc;
+  spinTo=(((V.ox+V.w/2)/Wc)%1)*Math.PI*2 - Math.atan2(camera.position.z-controls.target.z,camera.position.x-controls.target.x);
+  if(S.view.follow) touch();
+}
+function paintBeads(c,z,ox,oy,w,h){
+  const cols=LAT.cols, Wc=cols*z, r=z*.46, sq=z<7, pal=S.palette;
+  const L0=Math.max(0,Math.floor(oy/z)), L1=Math.min(LAT.n-1,Math.floor((oy+h)/z));
+  const k0=Math.floor((ox-z)/Wc), k1=Math.floor((ox+w+z)/Wc);
+  const paths=pal.map(()=>new Path2D()), hi=new Path2D();
+  for(let L=L0;L<=L1;L++){ const y=(L+.5)*z-oy;
+    for(const bi of LAT.levels[L]){ const b=NET.beads[bi];
+      for(let k=k0;k<=k1;k++){ const x=b.du*Wc+k*Wc-ox; if(x<-z||x>w+z) continue;
+        const p=paths[b.ci]||paths[0];
+        if(sq) p.rect(x-z/2+.25,y-z/2+.25,z-.5,z-.5); else { p.moveTo(x+r,y); p.arc(x,y,r,0,6.2832); if(z>=11){hi.moveTo(x-r*.3+r*.2,y-r*.34); hi.arc(x-r*.3,y-r*.34,r*.2,0,6.2832);} }
+      } } }
+  pal.forEach((p,i)=>{c.fillStyle=p.hex; c.fill(paths[i]); if(!sq&&z>=9){c.strokeStyle="rgba(0,0,0,.4)"; c.lineWidth=1; c.stroke(paths[i]);}});
+  c.fillStyle="rgba(255,255,255,.5)"; c.fill(hi);
+}
+let chartRaf=0;
+function requestChart(){ if(!chartRaf) chartRaf=requestAnimationFrame(()=>{chartRaf=0; drawChart();}); }
+function drawChart(){
+  if(!LAT||!V.w) return;
+  const dpr=Math.min(2.5,devicePixelRatio||1), w=V.w, h=V.h, cs=getComputedStyle(document.documentElement);
+  if(ch.width!==Math.round(w*dpr)||ch.height!==Math.round(h*dpr)){ch.width=Math.round(w*dpr); ch.height=Math.round(h*dpr);}
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.fillStyle=cs.getPropertyValue("--mat"); cx.fillRect(0,0,w,h);
+  const z=V.z, Wc=LAT.cols*z, Hc=LAT.n*z, top=-V.oy;
+  cx.fillStyle=cs.getPropertyValue("--field"); cx.fillRect(0,top-3,w,Hc+6);
+  paintBeads(cx,z,V.ox,V.oy,w,h);
+  // guides: repeat boundaries, mirror axis, seam
+  const rep=S.paint.repeat; cx.lineWidth=1;
+  for(let k=Math.floor(V.ox/Wc);k<=Math.floor((V.ox+w)/Wc);k++){
+    const div=rep*(S.paint.mh?2:1);
+    if(div>1){ cx.strokeStyle="rgba(255,255,255,.28)"; cx.setLineDash([3,4]); for(let i=1;i<div;i++){ const x=Math.round((i/div+k)*Wc-V.ox)+.5; cx.beginPath(); cx.moveTo(x,top); cx.lineTo(x,top+Hc); cx.stroke(); } }
+    const xs=Math.round(k*Wc-V.ox)+.5; cx.setLineDash([]); cx.strokeStyle="#E39A1C"; cx.lineWidth=1.5; cx.beginPath(); cx.moveTo(xs,top-3); cx.lineTo(xs,top+Hc+3); cx.stroke(); cx.lineWidth=1;
+    if(top>16){ cx.fillStyle="#E39A1C"; cx.font="600 10.5px "+cs.getPropertyValue("--f"); cx.textAlign="left"; cx.fillText("seam",xs+4,top-7); }
+  }
+  cx.setLineDash([]);
+  if(S.paint.mv){ cx.strokeStyle="rgba(255,255,255,.28)"; cx.setLineDash([3,4]); const y=Math.round(top+Hc/2)+.5; cx.beginPath(); cx.moveTo(0,y); cx.lineTo(w,y); cx.stroke(); cx.setLineDash([]); }
+  if(z>=12){ cx.font="600 10px "+cs.getPropertyValue("--f"); cx.textAlign="center"; cx.textBaseline="middle";
+    for(let L=Math.max(0,Math.floor(V.oy/z));L<=Math.min(LAT.n-1,Math.floor((V.oy+h)/z));L++){ const y=(L+.5)*z-V.oy; cx.fillStyle="rgba(10,8,16,.62)"; cx.beginPath(); cx.arc(11,y,8,0,7); cx.fill(); cx.fillStyle="rgba(255,255,255,.85)"; cx.fillText(String(L+1),11,y+.5); }
+    cx.textBaseline="alphabetic"; }
+  if(stroke&&stroke.loupe) drawLoupe(stroke.x,stroke.y,dpr); else loupe.style.display="none";
+}
+function drawLoupe(x,y,dpr){
+  const D=108, src=46; if(loupe.width!==D*2){loupe.width=loupe.height=D*2;}
+  lx.imageSmoothingEnabled=false; lx.setTransform(1,0,0,1,0,0); lx.fillStyle="#1D1A26"; lx.fillRect(0,0,D*2,D*2);
+  lx.drawImage(ch,(x-src/2)*dpr,(y-src/2)*dpr,src*dpr,src*dpr,0,0,D*2,D*2);
+  lx.strokeStyle="#fff"; lx.lineWidth=2; lx.beginPath(); lx.arc(D,D,V.z*.5*(D/src)*2+3,0,7); lx.stroke();
+  loupe.style.display="block"; loupe.style.left=clamp(x-D/2,4,V.w-D-4)+"px"; loupe.style.top=(y-D-34<4?Math.min(V.h-D-4,y+44):y-D-34)+"px";
+}
+
+/* ---- painting ---- */
+let UNDO=[], REDO=[], stroke=null, changed=false;
+const toCell=(x,y)=>({gx:(x+V.ox)/V.z,gy:(y+V.oy)/V.z});
+function symPts(u,L){ const out=[], rep=S.paint.repeat, us=S.paint.mh?[u,-u]:[u], Ls=S.paint.mv?[L,LAT.n-1-L]:[L];
+  for(const uu of us) for(let k=0;k<rep;k++) for(const LL of Ls) out.push([uu+k/rep,LL]); return out; }
+function setBead(bi,erase){ const b=NET.beads[bi];
+  if(erase){ if(b.key in S.over){delete S.over[b.key]; changed=true;} }
+  else if(S.over[b.key]!==S.paint.slot){S.over[b.key]=S.paint.slot; changed=true;} }
+function dab(gx,gy,erase){ const L=Math.floor(gy); if(L<0||L>=LAT.n) return; for(const [u,LL] of symPts(gx/LAT.cols,L)){const bi=beadAt(u,LL); if(bi>=0) setBead(bi,erase);} }
+function seg(a,b,erase){ const n=Math.ceil(Math.max(Math.abs(b.gx-a.gx),Math.abs(b.gy-a.gy))*2)+1; for(let i=0;i<=n;i++){const f=i/n; dab(a.gx+(b.gx-a.gx)*f,a.gy+(b.gy-a.gy)*f,erase);} }
+function box(a,b){ const x0=Math.min(a.gx,b.gx),x1=Math.max(a.gx,b.gx),L0=clamp(Math.floor(Math.min(a.gy,b.gy)),0,LAT.n-1),L1=clamp(Math.floor(Math.max(a.gy,b.gy)),0,LAT.n-1), C=LAT.cols;
+  for(let L=L0;L<=L1;L++) for(const bi of LAT.levels[L]){ const bx=NET.beads[bi].du*C; for(let k=Math.floor(x0/C)-1;k<=Math.floor(x1/C)+1;k++){ const x=bx+k*C; if(x>=x0-.45&&x<=x1+.45){ for(const [u,LL] of symPts(x/C,L)){const o=beadAt(u,LL); if(o>=0) setBead(o,false);} break; } } } }
+function flood(gx,gy){ const L=Math.floor(gy); if(L<0||L>=LAT.n) return;
+  for(const [u,LL] of symPts(gx/LAT.cols,L)){ const s=beadAt(u,LL); if(s<0) continue; const from=NET.beads[s].ci; if(from===S.paint.slot) continue;
+    const seen=new Set([s]), q=[s]; while(q.length){ const i=q.pop(); setBead(i,false); for(const o of LAT.nbr[i]) if(!seen.has(o)&&NET.beads[o].ci===from){seen.add(o); q.push(o);} } computeColors(); } }
+function afterPaint(){ computeColors(); requestChart(); recolor3D(); }
+function commit(snap){ if(!changed) return; UNDO.push(JSON.stringify(snap)); if(UNDO.length>80) UNDO.shift(); REDO=[]; changed=false; syncUndo(); renderStrand(); autosave(); }
+function syncUndo(){ $("#undo").disabled=!UNDO.length; $("#redo").disabled=!REDO.length; }
+function undo(){ if(!UNDO.length) return; REDO.push(JSON.stringify(S.over)); S.over=JSON.parse(UNDO.pop()); afterPaint(); syncUndo(); renderStrand(); autosave(); }
+function redo(){ if(!REDO.length) return; UNDO.push(JSON.stringify(S.over)); S.over=JSON.parse(REDO.pop()); afterPaint(); syncUndo(); renderStrand(); autosave(); }
+function pickAt(gx,gy){ const bi=beadAt(gx/LAT.cols,Math.floor(gy)); if(bi<0) return; S.paint.slot=NET.beads[bi].ci; renderStrand(); toast("Picked "+S.palette[S.paint.slot].name); }
+
+/* ---- gestures: one finger paints, two fingers move and zoom, hold picks ---- */
+const P=new Map(); let pinch=null, lpT=0, eatUntilUp=false;
+const DRAW=new Set(["pencil","eraser","line","box","fill"]);
+function cancelStroke(){ if(!stroke) return; clearTimeout(lpT); if(stroke.tool!=="move"){ S.over=stroke.snap; changed=false; afterPaint(); } stroke=null; loupe.style.display="none"; }
+function localXY(e){ const r=ch.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
+ch.addEventListener("pointerdown",e=>{
+  ch.setPointerCapture(e.pointerId); const [x,y]=localXY(e); P.set(e.pointerId,{x,y}); $("#hint").hidden=true;
+  if(P.size===2){ cancelStroke(); const [a,b]=[...P.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,z:V.z,ox:V.ox,oy:V.oy}; eatUntilUp=true; return; }
+  if(P.size>2||eatUntilUp) return;
+  const tool=(e.pointerType==="mouse"&&(e.button===1||e.button===2||e.shiftKey))?"move":S.paint.tool, g=toCell(x,y);
+  stroke={tool,snap:{...S.over},x,y,x0:x,y0:y,g0:g,last:g,moved:false,ox0:V.ox,oy0:V.oy,loupe:e.pointerType!=="mouse"&&DRAW.has(tool)&&tool!=="fill"&&V.z<30};
+  changed=false;
+  if(tool==="pencil"||tool==="eraser"){ dab(g.gx,g.gy,tool==="eraser"); afterPaint(); }
+  else if(tool==="pick"){ pickAt(g.gx,g.gy); }
+  if(tool!=="move"&&tool!=="pick") lpT=setTimeout(()=>requestAnimationFrame(()=>{ if(stroke&&!stroke.moved){ const g0=stroke.g0; cancelStroke(); eatUntilUp=true; pickAt(g0.gx,g0.gy); } }),520);
+  requestChart();
+});
+ch.addEventListener("pointermove",e=>{
+  if(!P.has(e.pointerId)) return; const [x,y]=localXY(e); P.set(e.pointerId,{x,y});
+  if(pinch&&P.size>=2){ const [a,b]=[...P.values()], d=Math.hypot(a.x-b.x,a.y-b.y)||1, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const z=clamp(pinch.z*d/pinch.d,V.minZ,MAXZ), k=z/pinch.z; V.z=z; V.ox=(pinch.cx+pinch.ox)*k-mx; V.oy=(pinch.cy+pinch.oy)*k-my; clampView(); requestChart(); return; }
+  if(!stroke) return;
+  stroke.x=x; stroke.y=y;
+  if(!stroke.moved&&Math.hypot(x-stroke.x0,y-stroke.y0)>6){ stroke.moved=true; clearTimeout(lpT); }
+  const g=toCell(x,y), t=stroke.tool;
+  if(t==="move"){ V.ox=stroke.ox0-(x-stroke.x0); V.oy=stroke.oy0-(y-stroke.y0); const keep=stroke; stroke=null; clampView(); stroke=keep; keep.ox0=V.ox+(x-keep.x0); }
+  else if(t==="pencil"||t==="eraser"){ seg(stroke.last,g,t==="eraser"); stroke.last=g; afterPaint(); }
+  else if(t==="line"&&stroke.moved){ S.over={...stroke.snap}; changed=false; seg(stroke.g0,g,false); afterPaint(); }
+  else if(t==="box"&&stroke.moved){ S.over={...stroke.snap}; changed=false; computeColors(); box(stroke.g0,g); afterPaint(); }
+  requestChart();
+});
+function endPointer(e){
+  P.delete(e.pointerId); if(P.size<2) pinch=null;
+  if(P.size===0){ eatUntilUp=false; }
+  if(!stroke) { clampView(); requestChart(); return; }
+  clearTimeout(lpT); const s=stroke; stroke=null; loupe.style.display="none";
+  if(e.type==="pointercancel"){ if(s.tool!=="move"){S.over=s.snap; changed=false; afterPaint();} return; }
+  if(s.tool==="fill"&&!s.moved){ flood(s.g0.gx,s.g0.gy); afterPaint(); }
+  if((s.tool==="line"||s.tool==="box")&&!s.moved){ dab(s.g0.gx,s.g0.gy,false); afterPaint(); }
+  if(s.tool!=="move") commit(s.snap);
+  clampView(); requestChart();
+}
+ch.addEventListener("pointerup",endPointer); ch.addEventListener("pointercancel",endPointer);
+ch.addEventListener("contextmenu",e=>e.preventDefault());
+function zoomAt(f,x=V.w/2,y=V.h/2){ const z=clamp(V.z*f,V.minZ,MAXZ), k=z/V.z; V.ox=(x+V.ox)*k-x; V.oy=(y+V.oy)*k-y; V.z=z; clampView(); requestChart(); }
+ch.addEventListener("wheel",e=>{ e.preventDefault(); const [x,y]=localXY(e); if(e.ctrlKey||e.metaKey||Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.shiftKey) zoomAt(Math.exp(-e.deltaY*.0022),x,y); else { V.ox+=e.deltaX||e.deltaY; clampView(); requestChart(); } },{passive:false});
+$("#zIn").onclick=()=>zoomAt(1.5); $("#zOut").onclick=()=>zoomAt(1/1.5); $("#zFit").onclick=()=>{V.z=V.minZ; V.ox=0; clampView(); requestChart();};
+
+// tap a bead on the gourd
+const ray=new THREE.Raycaster(); let downXY=null, paint3d=false;
+cv.addEventListener("pointerdown",e=>downXY=[e.clientX,e.clientY]);
+cv.addEventListener("pointerup",e=>{ if(!paint3d||!downXY) return; if(Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>6) return;
+  const r=cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+  const hits=ray.intersectObjects(beadMeshes,false); if(!hits.length) return;
+  const b=NET.beads[hits[0].object.userData.slots[hits[0].instanceId]], snap={...S.over}; changed=false;
+  const t=S.paint.tool; if(t==="pick"){S.paint.slot=b.ci; renderStrand(); return;}
+  if(t==="fill") flood((b.du*LAT.cols),b.L+.5); else dab(b.du*LAT.cols,b.L+.5,t==="eraser");
+  afterPaint(); commit(snap); });
+
+/* ---- palette strand ---- */
+function renderStrand(){
+  const c=S.palette.map(()=>0); NET.beads.forEach(b=>c[b.ci]++);
+  const el=$("#strand"); el.style.setProperty("--cord",S.cord.color);
+  el.innerHTML=S.palette.map((p,i)=>`<button class="bd${i===S.paint.slot?" on":""}" data-i="${i}" style="--c:${p.hex}" aria-label="${esc(p.name)}, ${c[i]} beads${i===S.paint.slot?". Tap again to edit":""}" aria-pressed="${i===S.paint.slot}"><b></b><small class="num">${c[i]}</small></button>`).join("")+
+    (S.palette.length<8?`<button class="bd add" data-add aria-label="Add a colour"><b>+</b><small>Add</small></button>`:"");
+  el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(i===S.paint.slot) return editColor(i); S.paint.slot=i; if(S.paint.tool==="eraser"||S.paint.tool==="pick"||S.paint.tool==="move") setTool("pencil"); renderStrand();});
+  const add=el.querySelector("[data-add]"); if(add) add.onclick=()=>{ const seeds=["#c8302a","#f2b81b","#1f7a43","#2a3e8f","#141416","#e86a9a","#3fb8c4","#f3efe6"];
+    S.palette.push({name:"Colour "+LET[S.palette.length],hex:seeds.find(h=>!S.palette.some(p=>p.hex===h))||"#888888",fin:S.palette[0].fin}); S.paint.slot=S.palette.length-1; renderStrand(); editColor(S.paint.slot); autosave(); };
+  $("#hud").textContent=`${NET.beads.length.toLocaleString()} beads · ${LAT.cols} round × ${LAT.n} rows`;
+}
+const QUICK=["#f3efe6","#edc427","#f2b81b","#e86a1c","#c8302a","#e86a9a","#6a2498","#2a3e8f","#3fb8c4","#1f7a43","#6b5240","#1a1a1c"];
+function editColor(i){
+  const p=S.palette[i], m=$("#modal"), card=$("#modalCard");
+  card.innerHTML=`<h3>Bead colour ${LET[i]}</h3>
+    <input type="text" id="mName" value="${esc(p.name)}" aria-label="Name" maxlength="24">
+    <div class="row" style="background:var(--card)"><label for="mHex">Colour</label><input type="color" id="mHex" value="${p.hex}"></div>
+    <div class="qs">${QUICK.map(h=>`<button style="background:${h}" data-h="${h}" aria-label="${h}"></button>`).join("")}</div>
+    <div class="row" style="background:var(--card)"><label for="mFin">Finish</label><select id="mFin">${Object.keys(FIN).map(k=>`<option value="${k}"${k===p.fin?" selected":""}>${FIN[k].label}</option>`).join("")}</select></div>
+    <div class="btns"><button class="del" id="mDel">Remove</button><button class="go" id="mOk">Done</button></div>`;
+  m.classList.add("on");
+  const upd=()=>{ computeColors(); NET.beads.forEach(b=>{if(b.ci===i) b.shown=-1;}); recolor3D(); requestChart(); renderStrand(); autosave(); };
+  $("#mHex").oninput=e=>{p.hex=e.target.value; upd();};
+  card.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{p.hex=b.dataset.h; $("#mHex").value=p.hex; upd();});
+  $("#mFin").onchange=e=>{p.fin=e.target.value; upd();};
+  $("#mName").onchange=e=>{p.name=e.target.value.trim()||"Colour "+LET[i]; upd();};
+  $("#mOk").onclick=()=>{ p.name=$("#mName").value.trim()||p.name; m.classList.remove("on"); upd(); buildShape(); };
+  $("#mDel").onclick=()=>{ if(S.palette.length<=1) return toast("Keep at least one colour");
+    UNDO=[];REDO=[];syncUndo(); S.palette.splice(i,1);
+    for(const k in S.over){ if(S.over[k]===i) delete S.over[k]; else if(S.over[k]>i) S.over[k]--; }
+    for(const k of ["a","b"]) if(S.pattern[k]>=i&&S.pattern[k]>0) S.pattern[k]--;
+    S.paint.slot=Math.min(S.paint.slot,S.palette.length-1); m.classList.remove("on"); computeColors(); layoutBeads(); requestChart(); renderStrand(); buildShape(); autosave(); };
+}
+$("#modal").addEventListener("pointerdown",e=>{ if(e.target.id==="modal") $("#mOk")?.click(); });
+
+/* ---- tools ---- */
+const IC={pencil:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/>',eraser:'<path d="M9 20h11M4.500 14.500l8-8.500 6.500 6.500-7.500 7.500H8z"/>',fill:'<path d="M4 13l7.500-7.500L19 13l-6 6a2 2 0 0 1-3 0zM9 3l3.500 3.500"/><path d="M20.500 16c.800 1.200 1.300 2 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.800.500-1.600 1.300-2.800z"/>',line:'<path d="M6 18 18 6"/><circle cx="5" cy="19" r="1.600"/><circle cx="19" cy="5" r="1.600"/>',box:'<rect x="4.500" y="6" width="15" height="12" rx="1.500"/>',pick:'<path d="M15 5l4 4M13.500 6.500l4 4L9 19l-4.500 1L5.500 15.500z"/>',move:'<path d="M12 3v18M3 12h18M12 3 9.500 5.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/>',mh:'<path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/>',mv:'<path d="M3 12h18M8 8l4-4 4 4M8 16l4 4 4-4"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
+const TOOLS=[["pencil","Draw"],["eraser","Erase"],["fill","Fill"],["line","Line"],["box","Box"],["pick","Pick"],["move","Move"]];
+const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
+function renderTools(){
+  const divs=[1,2,3,4,5,6,7,8,10,11,12,14,16].filter(d=>LAT.cols%d===0&&LAT.cols/d>=2); if(!divs.includes(S.paint.repeat)) S.paint.repeat=1;
+  $("#tools").innerHTML=TOOLS.map(([k,l])=>`<button class="tk${S.paint.tool===k?" on":""}" data-tool="${k}" aria-pressed="${S.paint.tool===k}">${svg(k)}${l}</button>`).join("")+
+    `<i></i><button class="tk sym${S.paint.repeat>1?" on":""}" id="rep" aria-label="Repeat round the gourd, now ${S.paint.repeat} times. Tap to change."><span class="big">×${S.paint.repeat}</span>Repeat</button>
+    <button class="tk sym${S.paint.mh?" on":""}" id="mh" aria-pressed="${S.paint.mh}">${svg("mh")}Mirror</button>
+    <button class="tk sym${S.paint.mv?" on":""}" id="mv" aria-pressed="${S.paint.mv}">${svg("mv")}Flip</button>
+    <i></i><button class="tk" id="clearPaint">${svg("trash")}Clear</button>`;
+  $$("#tools [data-tool]").forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+  $("#rep").onclick=()=>{S.paint.repeat=divs[(divs.indexOf(S.paint.repeat)+1)%divs.length]; renderTools(); requestChart(); toast(S.paint.repeat>1?`Every stroke repeats ${S.paint.repeat} times round the gourd`:"Repeat off");};
+  $("#mh").onclick=()=>{S.paint.mh=!S.paint.mh; renderTools(); requestChart();};
+  $("#mv").onclick=()=>{S.paint.mv=!S.paint.mv; renderTools(); requestChart();};
+  $("#clearPaint").onclick=()=>{ if(!Object.keys(S.over).length) return toast("Nothing painted yet"); const snap={...S.over}; S.over={}; changed=true; afterPaint(); commit(snap); toast("Paint cleared · Undo brings it back"); };
+}
+function setTool(t){ S.paint.tool=t; renderTools(); ch.style.cursor=t==="move"?"grab":"crosshair"; }
+$("#undo").onclick=undo; $("#redo").onclick=redo;
+addEventListener("keydown",e=>{ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==="z"){e.preventDefault(); e.shiftKey?redo():undo(); return;} if(e.ctrlKey||e.metaKey) return;
+  const map={b:"pencil",e:"eraser",g:"fill",l:"line",r:"box",i:"pick",h:"move"}; if(map[k]) setTool(map[k]);
+  else if(k>="1"&&k<="8"&&+k<=S.palette.length){S.paint.slot=+k-1; renderStrand();} });
+
+/* ================= build sheet ================= */
+function rle(arr){const out=[]; let p=null,n=0; for(const x of arr){if(x===p) n++; else {if(p!==null) out.push([p,n]); p=x; n=1;}} if(p!==null) out.push([p,n]); return out;}
+function chainLen(list){let L=0; for(let i=1;i<list.length;i++) L+=POS[list[i]].distanceTo(POS[list[i-1]]); return L;}
+function buildSheet(){
+  const n=S.net, N=NET.N, R=NET.R, per=NET.per, pal=S.palette, diamond=n.topo==="diamond";
+  const counts=pal.map(()=>0); NET.beads.forEach(b=>counts[b.ci]++);
+  const total=NET.beads.length;
+  const legBy={}; let collarL=0,collarN=0,baseL=0,baseN=0;
+  for(const c of NET.chains){const L=chainLen(c.list);
+    if(c.kind==="collar"){collarL+=L;collarN++;} else if(c.kind==="base"){baseL+=L;baseN++;}
+    else {const k=c.row+"|"+c.kind; (legBy[k]=legBy[k]||[]).push(L);}}
+  const avg=a=>a&&a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const take=S.cord.take, tail=(n.bottom==="ring"&&n.tail)?S.cord.tail+6:(n.bottom==="ring"?8:6);
+  let cordPer,cordCount,cordNote,extraCords="";
+  const bead=S.bead.d/10*S.bead.len;
+  if(diamond){
+    let path=avg(collarL?[collarL/collarN]:[0]); for(let r=0;r<R-1;r++) path+=avg(legBy[r+"|leg"]);
+    path+=R*take+(n.bottom==="ring"?baseL/Math.max(1,baseN):0)+tail;
+    cordPer=path; cordCount=2*N; cordNote=`${N} strands, each folded at the collar (lark's head) into a pair. Cut each strand ${fmt(2*path+3,0)} cm.`;
+  } else {
+    let path=collarL/Math.max(1,collarN); for(let r=0;r<R-1;r++) path+=avg(legBy[r+"|drop"]); path+=R*take+tail;
+    cordPer=path; cordCount=N;
+    const ringL=[]; for(let r=0;r<R;r++) ringL.push(avg(legBy[r+"|ring"])*N+N*take+12);
+    cordNote=`${N} vertical strands of ${fmt(path,0)} cm, plus ${R} horizontal rings (${fmt(Math.min(...ringL),0)}–${fmt(Math.max(...ringL),0)} cm each).`;
+    extraCords=ringL.reduce((a,b)=>a+b,0);
+  }
+  const collarRing=2*Math.PI*prof(NET.collarT)+30, baseRing=n.bottom==="ring"?2*Math.PI*prof(NET.ringT)+25:0;
+  const cordTotal=cordPer*cordCount+(diamond?N*3:0)+collarRing+baseRing+(extraCords||0);
+  const dcm=S.bead.d/10*(S.bead.shape==="seed"?.8:1), vol=Math.PI/6*dcm**3*S.bead.len*.86;
+  let grams=0; NET.beads.forEach(b=>grams+=vol*(FIN[pal[b.ci].fin]||FIN.gloss).rho);
+  const rowsOut=[]; const byRow={};
+  NET.beads.forEach(b=>{(byRow[b.L]=byRow[b.L]||[]).push(b);});
+  const label={L:"leg beads",K:"knot beads",H:"ring beads",V:"drop beads"};
+  Object.keys(byRow).map(Number).sort((a,b)=>a-b).forEach(L=>{
+    const list=byRow[L].sort((a,b)=>a.du-b.du), kind=list[0].key.charAt(0), row=list[0].row;
+    const legs=kind==="L"?legBy[row+"|leg"]:kind==="H"?legBy[row+"|ring"]:kind==="V"?legBy[row+"|drop"]:null;
+    const legL=avg(legs), need=(kind==="L"||kind==="V"||kind==="H")?per*bead+S.cord.knot/10+.2:0;
+    const t=NET.rowT(Math.min(row,R-1));
+    rowsOut.push({n:L+1,label:(diamond&&kind==="L"?`knots ${row+1}→${row+2}`:`knot row ${row+1}`)+(per>1&&kind!=="K"?` · ${list[0].sub+1}/${per}`:""),what:label[kind],count:list.length,
+      seq:rle(list.map(b=>b.ci)),circ:2*Math.PI*prof(t),legL,crowd:legs&&need>legL,dz:sOf(NET.tTop)-sOf(t)});
+  });
+  const warn=rowsOut.filter(r=>r.crowd).length;
+  const sw=i=>`<span class="dot" style="background:${pal[i].hex}"></span>`;
+  const steps=diamond?[
+    `Seal the gourd. Tie a collar ring (${fmt(collarRing,0)} cm of cord) round the neck, ${fmt(sOf(.999)-sOf(NET.collarT),1)} cm down the surface from the mouth.`,
+    `Cut ${N} strands of ${fmt(2*cordPer+3,0)} cm. Fold each in half and hitch it onto the collar with a lark's head, spaced every ${fmt(2*Math.PI*prof(NET.collarT)/N,1)} cm.`,
+    n.place==="knot"?`Row 1: thread one bead onto both strands of each pair, then tie an overhand knot under it, ${fmt(n.collar,1)} cm below the collar.`:`Row 1: tie an overhand knot on each pair, ${fmt(n.collar,1)} cm below the collar.`,
+    n.place==="knot"?`Split every pair. Each strand meets its neighbour from the next pair; thread a bead onto both and knot under it. The table gives colours row by row.`:`Split every pair. On each strand thread ${per} bead${per>1?"s":""} in the colours from the table, then join it to the neighbouring strand with an overhand knot. Rows alternate half a step, which makes the diamond.`,
+    `Work down row by row, checking the knot rows sit at the heights in the table. Leg lengths stretch toward the belly and shorten toward the base.`,
+    n.bottom==="ring"?`Close the net on a base ring (${fmt(baseRing,0)} cm of cord) ${fmt(sOf(NET.rowT(R-1))-sOf(NET.ringT),1)} cm below the last knot row${n.tail?`, gather all ${2*N} ends below the base and whip them into a tail of about ${S.cord.tail} cm`:""}.`:`Finish the last row with a knot on every pair and trim, leaving the hem open.`,
+  ]:[
+    `This net is a grid of ${N} vertical strands crossed by ${R} horizontal rings, with a bead on every grid edge. It is a digital model, not a traditional knotting method. Choose the diamond net under Shape for one you can tie.`,
+    `Tie a collar ring of ${fmt(collarRing,0)} cm and hang ${N} strands from it.`,
+    `At each ring height, run a horizontal cord around the gourd, threading the ring beads between strands and knotting at every crossing.`,
+  ];
+  $("#sheet").innerHTML=`
+  <h2>What you need</h2>
+  <div class="stats">
+    <div class="stat"><div class="k">Beads</div><div class="v">${total.toLocaleString()}</div></div>
+    <div class="stat"><div class="k">Net</div><div class="v">${N}<small> ${diamond?"pairs":"strands"} × </small>${R}<small> rows</small></div></div>
+    <div class="stat"><div class="k">Cord</div><div class="v">${fmt(cordTotal/100,1)}<small> m of ${S.cord.d} mm</small></div></div>
+    <div class="stat"><div class="k">Bead weight</div><div class="v">${fmt(grams,0)}<small> g approx</small></div></div>
+    <div class="stat"><div class="k">Belly</div><div class="v">${fmt(2*Math.PI*S.gourd.R,0)}<small> cm round</small></div></div>
+    <div class="stat"><div class="k">Gourd</div><div class="v">${fmt(S.gourd.H,1)}<small> cm tall</small></div></div>
+  </div>
+  <h2>Beads to buy</h2>
+  <div class="tw"><table><thead><tr><th>Colour</th><th>Finish</th><th>Size</th><th>Count</th><th>With 10% spare</th></tr></thead><tbody>
+  ${pal.map((p,i)=>counts[i]?`<tr><td>${sw(i)}<b>${LET[i]}</b> ${esc(p.name)}</td><td>${FIN[p.fin].label}</td><td>${S.bead.d} mm ${S.bead.shape}</td><td>${counts[i]}</td><td>${Math.ceil(counts[i]*1.1)}</td></tr>`:"").join("")}
+  </tbody></table></div>
+  <h2>Cord</h2>
+  <p class="note" style="color:var(--ink)">${cordNote} Collar ring ${fmt(collarRing,0)} cm${baseRing?`, base ring ${fmt(baseRing,0)} cm`:""}. Lengths include ${take} cm take-up per overhand knot and the tail; add 10% if you're new to it.</p>
+  ${warn?`<div class="flag">${warn} bead row${warn>1?"s are":" is"} crowded: the beads plus a knot are longer than the leg. Use fewer or smaller beads, more rows, or fewer pairs.</div>`:""}
+  <h2>Steps</h2><ol class="steps">${steps.map(s=>`<li>${s}</li>`).join("")}</ol>
+  <h2>Row by row</h2>
+  <p class="note">Row numbers match the chart. Read each sequence from the seam, in the direction the chart runs left to right. Height is measured down the surface from the first knot row.</p>
+  <div class="tw"><table><thead><tr><th>Row</th><th>Where</th><th>Beads</th><th>Down</th><th>Round</th><th>Leg</th><th>Sequence</th></tr></thead><tbody>
+  ${rowsOut.map(r=>`<tr><td><b>${r.n}</b></td><td>${r.label}</td><td>${r.count}</td><td>${fmt(r.dz,1)} cm</td><td>${fmt(r.circ,1)} cm</td><td class="${r.crowd?"warn":""}">${r.legL?fmt(r.legL,1)+" cm":"–"}</td><td class="seq">${r.seq.map(([c,k])=>`${sw(c)}${k}${LET[c]}`).join(" ")}</td></tr>`).join("")}
+  </tbody></table></div>
+  <p class="note">Cord lengths are measured on the 3D net; knot take-up and bead weights are estimates.</p>`;
+}
+
+/* ================= shape controls ================= */
+const get=p=>p.split(".").reduce((o,k)=>o[k],S);
+const set=(p,v)=>{const ks=p.split("."),l=ks.pop(); ks.reduce((o,k)=>o[k],S)[l]=v;};
+const SECTIONS=[
+ {id:"pattern",title:"Base pattern",lvl:"color",items:[
+  {pats:true},
+  {k:"pattern.bands",l:"Size",min:1,max:12,st:1,u:""},
+  {k:"pattern.a",l:"First colour",type:"palsel"},
+  {k:"pattern.b",l:"Second colour",type:"palsel"},
+  {k:"pattern.ratio",l:"Random mix",min:0,max:1,st:.01,u:"",show:()=>S.pattern.mode==9},
+  {k:"pattern.seed",l:"Random seed",min:0,max:99,st:1,u:"",show:()=>S.pattern.mode==9},
+  {note:"The base pattern sits under your painting. Erase a painted bead and the base shows through again."}]},
+ {id:"gourd",title:"Gourd",lvl:"geo",items:[
+  {k:"gourd.H",l:"Height",min:15,max:60,st:.1,u:"cm"},
+  {k:"gourd.R",l:"Body radius",min:4,max:25,st:.05,u:"cm"},
+  {k:"gourd.C",l:"Body centre",min:.15,max:.7,st:.005,u:"%"},
+  {k:"gourd.Wb",l:"Body height",min:.2,max:.9,st:.005,u:"%"},
+  {k:"gourd.ns",l:"Neck start",min:.4,max:.97,st:.005,u:"%"},
+  {k:"gourd.soft",l:"Neck softness",min:.02,max:.4,st:.005,u:"%"},
+  {k:"gourd.Rn",l:"Neck radius",min:.3,max:8,st:.05,u:"cm"},
+  {k:"gourd.Rt",l:"Mouth radius",min:.3,max:12,st:.05,u:"cm"},
+  {k:"gourd.nb",l:"Neck swell",min:0,max:3,st:.05,u:"cm"},
+  {k:"gourd.br",l:"Bottom round",min:.01,max:.4,st:.002,u:"%"},
+  {k:"gourd.thick",l:"Shell",min:.2,max:1.6,st:.05,u:"cm"},
+  {k:"gourd.color",l:"Skin colour",type:"color",lvl:"mat"},
+  {k:"gourd.gloss",l:"Varnish",min:0,max:1,st:.01,u:"",lvl:"mat"},
+  {k:"gourd.grain",l:"Mottling",min:0,max:1.5,st:.01,u:"",lvl:"mat"},
+  {note:"Same profile math as the Gourd_Body node group, plus a neck swell and a rounded rim. % values are fractions of the height, measured from the base."}]},
+ {id:"net",title:"Net",lvl:"geo",items:[
+  {k:"net.topo",l:"Construction",type:"select",opts:[["diamond","Diamond (traditional)"],["grid","Straight grid"]]},
+  {k:"net.N",l:"Pairs / strands",min:6,max:60,st:1,u:""},
+  {k:"net.R",l:"Knot rows",min:3,max:60,st:1,u:""},
+  {k:"net.tTop",l:"Net top",min:.3,max:.98,st:.005,u:"%"},
+  {k:"net.tBot",l:"Net bottom",min:.02,max:.7,st:.005,u:"%"},
+  {k:"net.collar",l:"Collar drop",min:.3,max:6,st:.1,u:"cm"},
+  {k:"net.place",l:"Bead placement",type:"select",opts:[["legs","On the legs"],["knot","Through both strands, knot under"]]},
+  {k:"net.perLeg",l:"Beads per leg",min:1,max:4,st:1,u:""},
+  {k:"net.stagger",l:"Diamond stagger",min:0,max:1,st:.01,u:"",show:()=>S.net.topo==="grid"},
+  {k:"net.bottom",l:"Bottom",type:"select",opts:[["ring","Base ring"],["open","Open hem"]]},
+  {k:"net.ringT",l:"Base ring at",min:.01,max:.25,st:.005,u:"%",show:()=>S.net.bottom==="ring"},
+  {k:"net.tail",l:"Whipped tail",type:"check",show:()=>S.net.bottom==="ring"},
+  {k:"net.gap",l:"Lift off skin",min:0,max:3,st:.1,u:"mm"},
+  {note:"Changing pairs or rows changes the grid, so painted beads that no longer exist are dropped from view. Knot rows are spaced evenly along the surface."}]},
+ {id:"beads",title:"Beads and cord",lvl:"geo",items:[
+  {k:"bead.d",l:"Bead diameter",min:3,max:22,st:.1,u:"mm"},
+  {k:"bead.shape",l:"Shape",type:"select",opts:[["round","Round"],["rondelle","Rondelle"],["barrel","Barrel"],["tube","Tube / pony"],["bicone","Bicone"],["seed","Seed"]]},
+  {k:"bead.len",l:"Length",min:.5,max:2,st:.01,u:"×"},
+  {k:"cord.d",l:"Cord",min:.5,max:4,st:.1,u:"mm"},
+  {k:"cord.knot",l:"Knot size",min:1,max:8,st:.1,u:"mm"},
+  {k:"cord.color",l:"Cord colour",type:"color",lvl:"geo"},
+  {k:"cord.take",l:"Knot take-up",min:.5,max:4,st:.1,u:"cm",lvl:"none"},
+  {k:"cord.tail",l:"Tail length",min:4,max:40,st:.5,u:"cm"},
+  {note:"Bead colours and finishes live on the strand in Paint: tap the selected bead to edit it."}]},
+ {id:"render",title:"Light",lvl:"view",items:[
+  {k:"view.bg",l:"Backdrop",type:"select",opts:Object.keys(BGS).map(k=>[k,BGS[k].label])},
+  {k:"view.exposure",l:"Exposure",min:.3,max:2.5,st:.01,u:""},
+  {k:"view.light",l:"Key light",min:0,max:360,st:1,u:"°"},
+  {note:"Lighting: a warm key softbox, a cool rim from behind and a soft fill on studio grey."}]},
+];
+let shapeTab="pattern";
+function buildShape(){
+  $("#shapeSeg").innerHTML=SECTIONS.map(s=>`<button class="${s.id===shapeTab?"on":""}" data-s="${s.id}" role="tab" aria-selected="${s.id===shapeTab}">${s.title}</button>`).join("");
+  $$("#shapeSeg button").forEach(b=>b.onclick=()=>{shapeTab=b.dataset.s; buildShape();});
+  const sec=SECTIONS.find(s=>s.id===shapeTab), bodyEl=$("#shapeBody"); bodyEl.innerHTML=""; bodyEl.scrollTop=0;
+  const grid=document.createElement("div"); grid.className="ctl";
+  sec.items.forEach(it=>{
+    if(it.note){const p=document.createElement("p");p.className="note";p.textContent=it.note;p.style.gridColumn="1/-1";grid.appendChild(p);return;}
+    if(it.pats){const w=document.createElement("div"); w.className="pats"; w.style.gridColumn="1/-1";
+      MODES.forEach((m,i)=>{const b=document.createElement("button"); b.className=i===S.pattern.mode?"on":""; b.setAttribute("aria-pressed",i===S.pattern.mode);
+        const c=document.createElement("canvas"); c.width=32; c.height=20; const x=c.getContext("2d"), A=S.palette[Math.min(S.pattern.a,S.palette.length-1)].hex, B=S.palette[Math.min(S.pattern.b,S.palette.length-1)].hex;
+        for(let r=0;r<20;r++) for(let q=0;q<32;q++){x.fillStyle=patOf(r,q,20,32,i)?B:A; x.fillRect(q,r,1,1);}
+        b.append(c,m); b.onclick=()=>{S.pattern.mode=i; refresh("color"); buildShape();}; w.appendChild(b);});
+      grid.appendChild(w); return;}
+    if(it.show&&!it.show()) return;
+    const row=document.createElement("div"); row.className="row"; const id="c_"+it.k.replace(".","_"), lvl=it.lvl||sec.lvl;
+    if(it.type==="select"||it.type==="palsel"){
+      const opts=it.type==="palsel"?S.palette.map((p,i)=>[i,`${LET[i]} · ${p.name}`]):it.opts;
+      row.innerHTML=`<label for="${id}">${it.l}</label><select id="${id}">${opts.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join("")}</select>`;
+      const s=row.querySelector("select"); s.value=it.type==="palsel"?Math.min(get(it.k),S.palette.length-1):get(it.k);
+      s.onchange=()=>{set(it.k,it.type==="palsel"?+s.value:s.value); refresh(lvl); buildShape();};
+    } else if(it.type==="color"){
+      row.innerHTML=`<label for="${id}">${it.l}</label><input type="color" id="${id}" value="${get(it.k)}">`;
+      row.querySelector("input").oninput=e=>{set(it.k,e.target.value); refresh(lvl);};
+    } else if(it.type==="check"){
+      row.innerHTML=`<label for="${id}">${it.l}</label><input type="checkbox" id="${id}" ${get(it.k)?"checked":""}>`;
+      row.querySelector("input").onchange=e=>{set(it.k,e.target.checked); refresh(lvl);};
+    } else {
+      const show=v=>it.u==="%"?(v*100).toFixed(1)+"%":(it.st>=1?v.toFixed(0):v.toFixed(it.st<.01?3:it.st<.1?2:1))+(it.u&&it.u!=="%"?" "+it.u:"");
+      row.innerHTML=`<label for="${id}">${it.l}</label><output class="num">${show(get(it.k))}</output><input type="range" id="${id}" min="${it.min}" max="${it.max}" step="${it.st}" value="${get(it.k)}">`;
+      const s=row.querySelector("input"),o=row.querySelector("output"); s.oninput=()=>{set(it.k,+s.value); o.textContent=show(+s.value); refresh(lvl);};
+      if(it.k==="pattern.bands") s.onchange=()=>buildShape();
+    }
+    grid.appendChild(row);
+  });
+  bodyEl.appendChild(grid);
+}
+
+/* ================= refresh ================= */
+let pend=0,raf=0,matPend=false; const LV={none:0,view:1,color:2,mat:1,geo:3};
+function refresh(level){ pend=Math.max(pend,LV[level]||0); if(level==="mat") matPend=true; if(!raf) raf=requestAnimationFrame(doRefresh); }
+function doRefresh(){
+  raf=0; const lv=pend; pend=0;
+  if(matPend){updateGourdMat(); matPend=false;}
+  if(lv>=3){ buildNet(); buildGourd(); computeColors(); buildNetMeshes(); fitView(false); placeCamera(); renderStrand(); renderTools(); }
+  else if(lv>=2){ computeColors(); recolor3D(); renderStrand(); }
+  updateLight(); drawChart();
+  if($("#p-build").classList.contains("on")) buildSheet();
+  autosave();
+}
+function rebuildAll(resetView){
+  buildNet(); buildGourd(); computeColors(); buildNetMeshes(); resize(); placeCamera(resetView?"three":null);
+  fitView(resetView); renderStrand(); renderTools(); buildShape(); syncUndo(); syncToggles(); drawChart(); $("#resSel").value=S.view.res;
+}
+
+/* ================= Blender script ================= */
+function lin(hex){const c=new THREE.Color(hex); return [c.r,c.g,c.b].map(v=>v.toFixed(4));}
+function pyScript(){
+  const g=S.gourd, b=10, pa=S.palette[S.pattern.a]||S.palette[0], pb=S.palette[S.pattern.b]||S.palette[0];
+  const mode=S.pattern.mode<8?S.pattern.mode:3;
+  return `# FSL Agbê bead designer → abeblend4.blend
+# Gourd shape, net counts, pattern and bead colours. Painted beads and the
+# diamond construction stay in the web tool (the GN net is a grid; stagger 0.5 ≈ diamond).
+import bpy
+g = bpy.data.objects["Shaker"].modifiers["GourdBody"]
+g["Socket_1"] = ${(g.H/b).toFixed(4)}   # Total Height
+g["Socket_3"] = ${(g.R/b).toFixed(4)}   # Body Radius
+g["Socket_4"] = ${g.C.toFixed(4)}   # Body Center
+g["Socket_5"] = ${g.Wb.toFixed(4)}   # Body Height
+g["Socket_6"] = ${(g.Rn/b).toFixed(4)}   # Neck Radius
+g["Socket_7"] = ${g.ns.toFixed(4)}   # Neck Start
+g["Socket_8"] = ${g.soft.toFixed(4)}   # Neck Softness
+g["Socket_9"] = ${(g.Rt/b).toFixed(4)}   # Top Radius
+g["Socket_10"] = ${g.br.toFixed(4)}  # Bottom Round
+n = bpy.data.objects["Shekere_Net"].modifiers["ShekereNet"]
+n["Socket_4"] = ${S.net.N}            # Vertical Strings
+n["Socket_5"] = ${S.net.R}            # Horizontal Rows
+n["Socket_9"] = ${(S.bead.d/100/0.2485).toFixed(4)}  # Bead Scale (bead mesh is 0.2485 BU)
+n["Socket_10"] = ${(S.cord.d/200).toFixed(4)}  # String Radius
+n["Socket_12"] = ${(S.net.topo==="grid"?S.net.stagger:.5).toFixed(3)}  # Diamond Stagger
+n["Socket_13"] = ${mode}            # Pattern Mode${S.pattern.mode>=8?"  (web-only mode; diamond used)":""}
+n["Socket_14"] = ${S.pattern.bands}            # Pattern Bands
+n["Socket_17"] = ${(S.cord.knot/200).toFixed(4)}  # Knot Radius
+# Net Top Z / Net Bottom Z are in the net object's space: set them by eye.
+for name, rgb in (("Bead_White", (${lin(pa.hex)})), ("Bead_Green", (${lin(pb.hex)}))):
+    m = bpy.data.materials.get(name)
+    if m: m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1.0)
+for o in ("Shaker", "Shekere_Net"):
+    bpy.data.objects[o].update_tag()
+bpy.context.view_layer.update()
+`;}
+
+/* ================= files ================= */
+async function saveFile(name,data,mime){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime})); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
+const slug=()=>"agbe-"+S.net.topo+"-"+S.net.N+"x"+S.net.R;
+const blobOf=c=>new Promise(r=>c.toBlob(r,"image/png"));
+function pickFile(accept,cb){ const i=document.createElement("input"); i.type="file"; i.accept=accept; i.onchange=()=>{const f=i.files[0]; if(f) cb(f);}; i.click(); }
+const ACT={
+  async renderPNG(){
+    const [w,h]=S.view.res.split("x").map(Number);
+    renderer.setPixelRatio(1); renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.render(scene,camera);
+    const c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d"); backdropPaint(x,w,h); x.drawImage(cv,0,0,w,h);
+    resize(); const b=await blobOf(c); b?saveFile(slug()+".png",b,"image/png"):toast("That size is too large for this device");
+  },
+  async savePattern(){ const z=16,c=document.createElement("canvas"); c.width=LAT.cols*z; c.height=LAT.n*z; const x=c.getContext("2d"); x.fillStyle="#1D1A26"; x.fillRect(0,0,c.width,c.height); paintBeads(x,z,0,0,c.width,c.height); saveFile(slug()+"-pattern.png",await blobOf(c),"image/png"); },
+  saveJSON(){ saveFile(slug()+".json",JSON.stringify({format:"fsl-agbe-builder/2",...S},null,1),"application/json"); },
+  loadJSON(){ pickFile(".json,application/json",f=>f.text().then(t=>{try{const d=JSON.parse(t); if(!d.gourd||!d.net) throw 0; adopt(d); UNDO=[];REDO=[]; rebuildAll(true); autosave(); toast("Loaded "+f.name);}catch(e){toast("That file isn't an agbê design");}})); },
+  importImg(){ pickFile("image/*",f=>{ const img=new Image(); img.onload=()=>{
+      const w=LAT.cols*2, h=LAT.n*2, c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d",{willReadFrequently:true}); x.imageSmoothingEnabled=img.width>w*2; x.drawImage(img,0,0,w,h);
+      const d=x.getImageData(0,0,w,h).data, pal=S.palette.map(p=>{const q=parseInt(p.hex.slice(1),16); return [q>>16,q>>8&255,q&255];}), snap={...S.over}; changed=false; const keep=S.paint.slot; let n=0;
+      NET.beads.forEach(b=>{ const px=Math.min(w-1,Math.floor(b.du*w)), py=Math.min(h-1,b.L*2+1), o=(py*w+px)*4; if(d[o+3]<128) return;
+        let best=0,bd=1e9; pal.forEach((p,i)=>{const e=(p[0]-d[o])**2*.3+(p[1]-d[o+1])**2*.59+(p[2]-d[o+2])**2*.11; if(e<bd){bd=e;best=i;}}); if(S.over[b.key]!==best){S.over[b.key]=best; changed=true;} n++; });
+      S.paint.slot=keep; URL.revokeObjectURL(img.src); afterPaint(); commit(snap); showPane("p-paint"); toast(`Image wrapped onto ${n} beads in your ${pal.length} colours`); };
+    img.onerror=()=>toast("Couldn't read that image"); img.src=URL.createObjectURL(f); }); },
+  saveSVG(){ saveFile(slug()+"-chart.svg",chartSVG(),"image/svg+xml"); },
+  saveCSV(){ const rows=[["key","chart_row","chart_col","knot_row","colour_letter","colour_name","hex","finish","u","t"]];
+    NET.beads.forEach(b=>{const n=NET.nodes[b.node],p=S.palette[b.ci]; rows.push([b.key,b.L+1,b.j+1,b.row+1,LET[b.ci],p.name,p.hex,p.fin,b.u.toFixed(5),n.t.toFixed(5)]);});
+    saveFile(slug()+"-beads.csv",rows.map(r=>r.map(x=>/[,"]/.test(String(x))?`"${String(x).replace(/"/g,'""')}"`:x).join(",")).join("\n"),"text/csv"); },
+  copyPy(){ const t=$("#py"); navigator.clipboard.writeText(t.value).then(()=>toast("Script copied"),()=>{t.focus();t.select();toast("Selected · copy with Ctrl/Cmd+C");}); },
+  savePy(){ saveFile(slug()+"-blender.txt",pyScript(),"text/plain"); },
+};
+function chartSVG(){
+  const z=14, W=LAT.cols*z+40, H=LAT.n*z+20;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#f4efe6"/><g font-family="sans-serif" font-size="8" fill="#555" text-anchor="end">`;
+  for(let L=0;L<LAT.n;L++) s+=`<text x="26" y="${(10+(L+.5)*z+3).toFixed(1)}">${L+1}</text>`;
+  s+=`</g><g stroke="#000" stroke-opacity=".5" stroke-width=".7">`;
+  NET.beads.forEach(b=>{ s+=`<circle cx="${(32+b.du*LAT.cols*z).toFixed(1)}" cy="${(10+(b.L+.5)*z).toFixed(1)}" r="${(z*.45).toFixed(1)}" fill="${S.palette[b.ci].hex}"><title>${b.key} ${LET[b.ci]}</title></circle>`; });
+  return s+`</g></svg>`;
+}
+$$("[data-act]").forEach(b=>b.onclick=()=>ACT[b.dataset.act]());
+$("#resSel").onchange=e=>{S.view.res=e.target.value; autosave();};
+
+/* ================= wiring ================= */
+let toastT=0; function toast(t){const e=$("#toast"); e.textContent=t; e.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove("on"),2200);}
+let saveT=0; function autosave(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{localStorage.setItem("fsl-agbe-designer",JSON.stringify(S));}catch(e){} },400); }
+function showPane(id){ $$("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.pane===id)); $$(".pane").forEach(p=>p.classList.toggle("on",p.id===id));
+  $("#mid").classList.toggle("nostage",id==="p-build"&&innerWidth<900);
+  if(id==="p-build") buildSheet(); if(id==="p-save") $("#py").value=pyScript(); if(id==="p-shape") buildShape();
+  requestAnimationFrame(()=>{resize(); fitView(false); drawChart();}); }
+$$("#tabs button").forEach(b=>b.onclick=()=>showPane(b.dataset.pane));
+$("#preset").onchange=e=>{ if(!PRESETS[e.target.value]) return; loadPreset(e.target.value); UNDO=[];REDO=[]; rebuildAll(true); autosave(); };
+function syncPreset(){ $("#preset").innerHTML=(S.name&&PRESETS[S.name]?"":`<option value="">My design</option>`)+Object.keys(PRESETS).map(k=>`<option${k===S.name?" selected":""}>${k}</option>`).join(""); }
+$$("[data-cam]").forEach(b=>b.onclick=()=>placeCamera(b.dataset.cam));
+const tog=(id,on)=>{const b=$(id); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on);};
+function syncToggles(){ tog("#tFollow",S.view.follow); tog("#tPose",S.view.pose); tog("#tShake",shake); tog("#tPaint3d",paint3d); syncPreset(); }
+$("#tFollow").onclick=()=>{S.view.follow=!S.view.follow; syncToggles(); clampView(); autosave();};
+$("#tPose").onclick=()=>{S.view.pose=!S.view.pose; syncToggles(); placeCamera("three"); autosave();};
+$("#tShake").onclick=()=>{ if(shake) stopShake(); else shake=true; syncToggles(); };
+$("#tPaint3d").onclick=()=>{paint3d=!paint3d; syncToggles(); if(paint3d) toast("Tap a bead on the gourd to paint it");};
+// resize the preview by dragging the grip; double-tap hides or restores it
+{ const g=$("#grip"), root=document.documentElement; let y0=0,h0=0,lastTap=0,was=null;
+  g.addEventListener("pointerdown",e=>{ g.setPointerCapture(e.pointerId); y0=e.clientY; h0=$("#stage").offsetHeight;
+    const now=performance.now(); if(now-lastTap<320){ const cur=$("#stage").offsetHeight; if(cur>24){was=cur; root.style.setProperty("--stageH","0px");} else root.style.setProperty("--stageH",(was||innerHeight*.33)+"px"); y0=null; } lastTap=now; });
+  g.addEventListener("pointermove",e=>{ if(y0==null||!g.hasPointerCapture(e.pointerId)) return; root.style.setProperty("--stageH",clamp(h0+e.clientY-y0,0,innerHeight*.7)+"px"); });
+}
+new ResizeObserver(()=>{resize(); fitView(false); drawChart();}).observe($("#stage"));
+new ResizeObserver(()=>{fitView(false); drawChart();}).observe(wrapEl);
+controls.addEventListener("end",()=>{clampView();});
+matchMedia("(prefers-color-scheme:dark)").addEventListener?.("change",()=>drawChart());
+
+let booted=false;
+function boot(d){
+  if(booted) return; booted=true;
+  let saved=null; try{ saved=d&&d.gourd?d:JSON.parse(localStorage.getItem("fsl-agbe-designer")||"null"); }catch(e){}
+  if(saved&&saved.gourd&&saved.net){ try{adopt(saved);}catch(e){S=null;} }
+  if(!S) loadPreset("Yellow & black zigzag");
+  rebuildAll(true); loop();
+  document.fonts?.ready.then(()=>drawChart());
+}
+boot(null);
+window.__agbe={render(){tilt.rotation.z=tiltNow=S.view.pose?-1.18:0; spin.rotation.y=spinNow=spinTo; controls.update(); renderer.render(scene,camera);},get S(){return S;},get NET(){return NET;},get LAT(){return LAT;},V};
+</script>
+</body>
+</html>
