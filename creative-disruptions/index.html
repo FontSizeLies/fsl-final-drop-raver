@@ -347,7 +347,13 @@ var ITEMS = [
     copy:["Lay out the colours of the beads that wrap an agbê, the gourd shaker played in maracatu de baque virado, and see the net come together before stringing it."],
     tools:"three.js", type:"Interactive tool",
     img:"16f73c_7d748a4024494998aed9dea42b6bd95e~mv2.png",
-    live:PAGES + "creative-disruptions/bead-shaker/" }
+    live:PAGES + "creative-disruptions/bead-shaker/" },
+  { slug:"fauxweave", title:"FauxWeave", tags:["Textile","Generative","Interactive"], pal:["#ff9ebb","#22060f","#7a0c2e","0%"],
+    short:"Play a textile like an instrument: a pattern generator that zooms forever.",
+    lead:"What if you could play a textile like an instrument?",
+    copy:["Weavers, quilters and block printers build huge patterns out of small decisions: choose a motif, turn it, repeat it, change the colour, stop at the border. FauxWeave turns those decisions into live controls.","Type a letter and the whole cloth changes. Press Play and new layers push out from the centre, on and on, at your tempo. Save any frame as SVG or PNG."],
+    tools:"JavaScript, Canvas, SVG", type:"Interactive tool",
+    live:PAGES + "creative-disruptions/fauxweave/" }
 ];
 
 var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1043,9 +1049,10 @@ function route(){
 //   Download link / Download details (comma separated, file size first).
 var CLIENT = "641d7f30-8190-43c6-a186-2783071c51c3", STORE = "fsl-cd-items-1";
 // Pieces with their own toolbar get a taller frame on phones.
-var TOOLS = { "bead-shaker":1 };
+var TOOLS = { "bead-shaker":1, "fauxweave":1 };
 // Tile colours and type treatment that belong to one piece.
-var LOOKS = { "giraffe-typeface": { font:"giraffe", pal:["#e9a23b","#301a0d","#ca4927","0%"] } };
+var LOOKS = { "giraffe-typeface": { font:"giraffe", pal:["#e9a23b","#301a0d","#ca4927","0%"] },
+  "fauxweave": { pal:["#ff9ebb","#22060f","#7a0c2e","0%"] } };
 function wixImg(v){ var m = /^wix:image:\/\/v1\/([^\/#]+)/.exec(v || ""); return m ? m[1] : /^https?:/.test(v || "") ? v : ""; }
 function sized(id, w){ return /\//.test(id) ? id : "https://static.wixstatic.com/media/" + id + "/v1/fit/w_" + w + ",h_" + w + ",q_85,enc_auto/img.jpg"; }
 function slide(x){
