@@ -290,7 +290,7 @@ $('json').onclick=()=>copy(recipe(),'Recipe with '+cells.length+' cells');
 $('load').onclick=()=>{$('paste').hidden=!$('paste').hidden;if(!$('paste').hidden)$('rec').focus()};
 $('rec').oninput=e=>{let r;try{r=clean(JSON.parse(e.target.value))}catch{}if(r){set(()=>S=r);e.target.value='';$('paste').hidden=true;say('Recipe loaded')}else say('That is not a complete recipe yet')};
 $('saves').hidden=false;
-const put=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);say(name+' saved')};
+const put=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);say(framed?name+' is downloading. Nothing there? Use Open full screen, then save again.':name+' saved')};
 $('dsvg').onclick=()=>{if(raf)stop();put('fauxweave.svg',new Blob([toSVG()],{type:'image/svg+xml'}))};
 $('dpng').onclick=()=>{const c=document.createElement('canvas');if(zoom){stop();paintZoom(c,4096,4096)}else paintTo(c,4096);c.toBlob(b=>b?put('fauxweave.png',b):say('PNG failed'))};
 let kept=null;try{kept=JSON.parse(localStorage.getItem('module-grid'))}catch{}
